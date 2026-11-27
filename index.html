@@ -1372,6 +1372,17 @@ embeddedImages["chars/female.webp"]="chars-female.webp";
 embeddedImages["chars/pink-wolf.webp"]="chars-pink-wolf.webp";
 charMeta["female"]={grid:4,fig:0.7734,base:.92,frames:16,noFlash:true};
 charMeta["pink-wolf"]={grid:4,fig:0.474,base:.92,frames:16,noFlash:true};
+// Second player: island outfit and riding the pink wolf.
+embeddedImages["chars/female-island.webp"]="chars-female-island.webp";
+embeddedImages["chars/female-ride-front.webp"]="chars-female-ride-front.webp";
+embeddedImages["chars/female-ride-rear.webp"]="chars-female-ride-rear.webp";
+embeddedImages["chars/female-rider-front.webp"]="chars-female-rider-front.webp";
+embeddedImages["chars/female-rider-rear.webp"]="chars-female-rider-rear.webp";
+charMeta["female-island"]={grid:4,fig:0.7734,base:.92,frames:16,noFlash:true};
+charMeta["female-ride-front"]={grid:4,fig:0.7374,base:.92,frames:16,noFlash:true};
+charMeta["female-ride-rear"]={grid:4,fig:0.7274,base:.92,frames:16,noFlash:true};
+charMeta["female-rider-front"]={grid:4,fig:0.7812,base:.92,frames:16,noFlash:true};
+charMeta["female-rider-rear"]={grid:4,fig:0.7915,base:.92,frames:16,noFlash:true};
 const bossArt=new Set(["lagoon-raptor","ember-ape","lotus-mantis","coral-warden","reef-king","sand-ruler", "river-king", "frost-dragon", "snow-griffin", "phoenix", "celestial-kirin","jade-serpent","bronze-warden","moon-stag","eclipse-ronin"]);
 const hoverArt=new Set(["frost-dragon", "snow-griffin", "phoenix"]);
 function layoutFor(name,m){
@@ -1640,19 +1651,20 @@ class Painter {
     if(kind==="hero"&&o.hp<=0){
       g.rotate(flip?.72:-.72);g.globalAlpha=.57;
     }
-    if(kind==="hero"&&o.coopPartner){
+    if(kind==="hero"&&o.coopPartner&&!o.mounted){
       shadow(g,.8);
       const back=Math.sin(o.dir)<ninja.backViewThreshold;
       const pose=o.hp<=0||o.flash>.08?7:o.orb>.04?6:o.blade>0?(o.slashApplied?5:4):o.dash>0?3:o.moving?1+(Math.floor(o.step*2/Math.PI)&1):0;
       if(o.orb>.12)glow(g,flip?-17:17,-32,27,"#f5a3e0",.62);
       if(o.moving)g.rotate(Math.sin(o.step)*.047);
-      drawChar(g,this.chars.female,pose+(back?8:0),76,flip,-Math.abs(step)*1.8);
+      drawChar(g,o.coastal&&this.chars["female-island"]?this.chars["female-island"]:this.chars.female,pose+(back?8:0),76,flip,-Math.abs(step)*1.8);
       g.restore();return;
     }
     if(kind==="hero"&&o.mounted){
       shadow(g,1.5);
       const back=Math.sin(o.dir)<-.15;
-      const ch=o.coastal?this.chars[back?"rider-rear":"rider-front"]:this.chars[back?"ride-rear":"ride-front"];
+      const pre=o.coopPartner?"female-":"";
+      const ch=o.coastal?this.chars[pre+(back?"rider-rear":"rider-front")]:this.chars[pre+(back?"ride-rear":"ride-front")];
       let pose=o.moving?Math.floor(o.step*8/TAU)%8:8;
       if(o.dash>0||o.powerRush>0)pose=14;
       if(o.blade>0){
@@ -1662,8 +1674,8 @@ class Painter {
       if(o.powerCharge>0)pose=12;
       if(o.orb>.12||o.powerRush>0&&o.rushArt?.kind==="beam")pose=13;
       if(o.flash>.08)pose=15;
-      const w=this.wolfActor;
-      if(w.coastal&&(w.energyCharge>0||w.energyRelease>0)){
+      const w=o.coopPartner?this.pinkWolfActor:this.wolfActor;
+      if(w?.coastal&&(w.energyCharge>0||w.energyRelease>0)){
         pose=w.energyCharge>0?8:14;
         const sx=Math.cos(w.energyDir),sy=Math.sin(w.energyDir);
         glow(g,sx*39,-37+sy*16,w.energyCharge>0?26:42,"#bb7dff",.65);
@@ -2261,7 +2273,7 @@ class Painter {
     }
     const g=this.g,d=this.dpr,z=this.zoom;
     this.hitStopped=state.hitStop>0;
-    this.wolfActor=state.wolf;
+    this.wolfActor=state.wolf;this.pinkWolfActor=state.pinkWolf||null;
     g.setTransform(d,0,0,d,0,0);g.fillStyle=state.level.ground;g.fillRect(0,0,this.width,this.height);
     g.scale(z,z);
     g.translate(-cam.x+Math.sin(time*98)*state.shake,-cam.y+Math.sin(time*79)*state.shake*.43);
@@ -2272,7 +2284,7 @@ class Painter {
     for(const p of state.scenery)if(contains(p,left,top,right,bottom))queue.push(p);
     for(const e of enemies)if((e.hp>0||e.fade>0)&&contains(e,left,top,right,bottom))queue.push(e);
     queue.push(state.hero);if(!state.hero.mounted)queue.push(state.wolf);
-    if(state.partner)queue.push(state.partner,state.pinkWolf);
+    if(state.partner){queue.push(state.partner);if(!state.partner.mounted)queue.push(state.pinkWolf);}
     queue.sort(depth);
     const grassTick=this.grassTime===null?0:time-this.grassTime;
     this.grassTime=time;
@@ -2281,7 +2293,7 @@ class Painter {
     if(!state.hero.mounted&&state.wolf.hp>0&&(state.wolf.moving||state.wolf.pounce>0))pressers.push(state.wolf);
     for(const e of enemies)if(e.hp>0&&e.moving)pressers.push(e);
     if(state.partner?.moving)pressers.push(state.partner);
-    if(state.pinkWolf?.moving)pressers.push(state.pinkWolf);
+    if(state.pinkWolf?.moving&&!state.partner?.mounted)pressers.push(state.pinkWolf);
     brushMeadow(this.tufts,pressers,time,grassTick);
     const biome=state.level.biome;
     if(biome!=="desert"&&biome!=="snow"&&!this.lite)this.windSheen(g,left,top,right,bottom,time);
@@ -2802,6 +2814,7 @@ function damageHero(e,amount,h=state.hero){
 }
 function damageWolf(e,amount,w=state.wolf){
   if(w===state.wolf&&state.hero.mounted){damageHero(e,amount);return;}
+  if(w===state.pinkWolf&&state.partner?.mounted){damageAlly(e,state.partner,amount);return;}
   if(w.hp<=0||w.flash>0)return;
   w.hp=Math.max(0,w.hp-amount);w.flash=.48;
   move(w,heading(e,w),18,11);
@@ -2867,8 +2880,8 @@ function updateWolfEnergy(w,h,dt){
   sound("special");
 }
 
-function toggleMount(){
-  const h=state.hero,w=state.wolf;
+function toggleMount(h=state.hero){
+  const w=h.coopPartner?state.pinkWolf:state.wolf;
   if(!state.level.mountable)return;
   if(h.blade||h.dash||h.special||h.orb>0)return;
   if(!h.mounted&&w.hp<=0){note("אסוף שיקוי חיים כדי להחזיר את הזאב");return;}
@@ -2879,7 +2892,7 @@ function toggleMount(){
   rebuildTeam();
   h.vx=0;h.vy=0;h.runSpeed=0;
   updateHud();
-  note(h.mounted?"רכבת על הזאב · רק חיי הנינג׳ה נפגעים":"ירדת מהזאב · Q שולח אותו לתקוף");
+  if(!h.coopPartner)note(h.mounted?"רכבת על הזאב · רק חיי הנינג׳ה נפגעים":"ירדת מהזאב · Q שולח אותו לתקוף");
 }
 function act(kind,method="key",target=null,repeat=false,h=null){
   if(mode!=="play"||!h&&roomDialog.open)return;
@@ -2887,7 +2900,7 @@ function act(kind,method="key",target=null,repeat=false,h=null){
   h=h||state.hero;
   if(h.hp<=0)return;
   const w=h.coopPartner?state.pinkWolf:state.wolf;
-  if(kind==="mount"){if(!h.coopPartner)toggleMount();return;}
+  if(kind==="mount"){toggleMount(h);return;}
   if(kind==="wolfEnergy"){commandWolfEnergy(h);return;}
   if(kind==="wolf"){
     if(h.mounted){note("לחץ על ירידה מהזאב כדי לשלוח אותו לקרב");return;}
@@ -3708,7 +3721,7 @@ const roomMessages={
   nolib:"רכיב החיבור לא נטען. בדוק חיבור לאינטרנט ורענן את הדף.",
   lost:"החיבור לשחקן השני אבד. אפשר לפתוח חדר חדש."
 };
-const coopActions=["blade","orb","dash","wolf","special","wolfEnergy"];
+const coopActions=["blade","orb","dash","wolf","special","wolfEnergy","mount"];
 const coopRepeat=["blade","orb","dash"];
 let coop=null, roomBusy=false, roomNotice="";
 
@@ -3831,7 +3844,7 @@ function beginCoop(stage=0,retry=false){
 function rebuildTeam(){
   const h=state.hero;
   state.playerTeam=h.mounted?[h]:[h,state.wolf];
-  if(state.partner)state.playerTeam.push(state.partner,state.pinkWolf);
+  if(state.partner){state.playerTeam.push(state.partner);if(!state.partner.mounted)state.playerTeam.push(state.pinkWolf);}
 }
 function startRoom(stage=null,retry=false){
   const room=coop;
@@ -4005,7 +4018,6 @@ function followCoopFrame(dt){
 }
 
 function sendCoopAction(kind,target){
-  if(kind==="mount"){note("רכיבה על הזאב זמינה כרגע רק לנינג׳ה של המארח");return;}
   if(!coopActions.includes(kind)||roomDialog.open||!coop.peer)return;
   coop.events.push([++coop.sequence,kind,target?.x,target?.y,kind==="special"?state.power:null]);
   if(kind==="special"&&state.uses[state.power]>0){state.uses[state.power]--;updatePower();}
