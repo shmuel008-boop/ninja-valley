@@ -370,6 +370,40 @@ for(let i=0;i<coastal.length;i++){
     intro:i===0?"F או ׳אנרגיית זאב׳ משחררים קאמהאמה סגולה. R לרכיבה.":"הבס את היצורים. חייך והמתקפות יתחדשו כששומר הזירה יופיע."});
 }
 
+// ---- Finale: four storm-touched islands, harder than anything before. Each has TWO new guardians.
+// The guardians use recoloured versions of existing art (see recolorArt in paint.mjs) until new art is drawn.
+const finale=[
+  {name:"לגונת הסערה", ground:"#3e5a3a", tint:"#7f9fb8", warm:"#b9d2e6", fog:"#5c7f9e",
+    intro:"סערה מעל הלגונה – שני שומרים חדשים מחכים בקצה השביל",
+    bosses:[
+      {name:"נחש הברקים",art:"storm-serpent",hp:2350,speed:96,reach:114,damage:29,moves:["storm","charge","swing"],rageMoves:["rain","storm","charge","ring"],color:"#9fd0ff",size:135,stride:102},
+      {name:"עוף הרעם",art:"thunder-phoenix",hover:true,hp:2150,speed:136,reach:100,damage:28,moves:["rain","storm","charge"],rageMoves:["rain","charge","storm","rain"],color:"#a8b8ff",size:120,stride:120}]},
+  {name:"הר הגעש השחור", ground:"#2f2a2a", tint:"#8a5a4a", warm:"#ff7b4a", fog:"#4e3838",
+    intro:"האדמה בוערת. קוף הלבה ונציב האובסידיאן שומרים על הלוע",
+    bosses:[
+      {name:"קוף הלבה",art:"lava-ape",hp:2550,speed:104,reach:108,damage:30,moves:["quake","charge","swing","spray"],rageMoves:["quake","rain","charge","quake"],color:"#ff8a4d",size:158,stride:103},
+      {name:"נציב האובסידיאן",art:"obsidian-warden",hp:2450,speed:100,reach:104,damage:29,moves:["charge","ring","swing"],rageMoves:["ring","quake","charge","storm"],color:"#c7a6ff",size:146,stride:109}]},
+  {name:"ביצת הצללים", ground:"#1f3533", tint:"#4f6f78", warm:"#9aa6d8", fog:"#4d4f8f",
+    intro:"בביצה החשוכה הצללים זזים מהר. אל תישארו במקום אחד",
+    bosses:[
+      {name:"גמל שלמה הצל",art:"shadow-mantis",hp:2650,speed:126,reach:112,damage:30,moves:["swing","rain","charge","spray"],rageMoves:["rain","storm","charge","ring"],color:"#8cf0b4",size:153,stride:117},
+      {name:"אייל הצללים",art:"shadow-stag",hp:2550,speed:120,reach:96,damage:29,moves:["rain","charge","swing"],rageMoves:["rain","ring","charge","storm"],color:"#9ee7ff",size:134,stride:111}]},
+  {name:"כס השונית העתיקה", ground:"#2f514c", tint:"#6f9a8f", warm:"#e0b8ff", fog:"#4f8a9a",
+    intro:"הקרב האחרון: מלך השונית האפל ורונין הגאות מחכים בארמון",
+    bosses:[
+      {name:"מלך השונית האפל",art:"abyss-king",hp:3100,speed:110,reach:126,damage:31,moves:["swing","tide","charge","rain"],rageMoves:["tide","quake","storm","tide","charge"],color:"#b7a2ff",size:178,stride:119},
+      {name:"רונין הגאות",art:"tide-ronin",hp:2700,speed:114,reach:112,damage:30,moves:["charge","ring","swing","rain"],rageMoves:["rain","quake","charge","storm"],color:"#7ff0e0",size:152,stride:108}]}
+];
+for(let i=0;i<finale.length;i++){
+  const c=coastal[i], f=finale[i];
+  // More and mixed foes: every third foe gets a partner of another island's kind.
+  const extras=c.foes.filter((_,k)=>k%3===0).map(([id,x,y])=>[14+((id-14+1+i)%4),x+26,y+18]);
+  const bx=c.boss.x,by=c.boss.y;
+  const bosses=f.bosses.map((b,k)=>({...b,x:bx+(k?115:-115),y:by+(k?10:0)}));
+  levels.push({...c,...f,coast:i,late:true,mountable:true,layout:22+i,hard:2.55+i*.12,pressure:5,
+    foes:[...c.foes,...extras],boss:{...bosses[0],x:bx,y:by},bosses});
+}
+
 // ---- Water: rivers are curves x = f(y). Bridges are the only dry crossings.
 const riverX=(r,y)=>r.x+Math.sin(y*r.freq+r.phase)*r.amp+Math.sin(y*r.freq*2.3+r.phase*2)*r.amp*.25;
 const bridgeHalf=27;
@@ -1345,6 +1379,38 @@ function layoutFor(name,m){
   if(bossArt.has(name))return {walk:[0,8],windup:[8,9,10],strike:[11,12],cast:13,hurt:14,down:15,turn,idle:0};
   return {walk:[0,12],windup:[12],strike:[13,14],cast:null,hurt:15,down:15,turn,death,idle:turn??0};
 }
+const recolorArt={
+  "storm-serpent":{from:"jade-serpent",hue:150,sat:1.15,light:1},
+  "thunder-phoenix":{from:"phoenix",hue:200,sat:1.1,light:1.02},
+  "lava-ape":{from:"ember-ape",hue:-18,sat:1.35,light:.82},
+  "obsidian-warden":{from:"bronze-warden",hue:220,sat:.85,light:.78},
+  "shadow-mantis":{from:"lotus-mantis",hue:115,sat:1.05,light:.8},
+  "shadow-stag":{from:"moon-stag",hue:150,sat:1.1,light:.82},
+  "abyss-king":{from:"reef-king",hue:95,sat:1.1,light:.8},
+  "tide-ronin":{from:"eclipse-ronin",hue:160,sat:1.1,light:.95}
+};
+function recolorSheet(img,{hue=0,sat=1,light=1}){
+  // Hue-rotate + saturation + brightness, done once on load (works on every browser).
+  const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+  const c=document.createElement("canvas");c.width=w;c.height=h;
+  const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(img,0,0);
+  const data=g.getImageData(0,0,w,h),d=data.data;
+  const a=hue*Math.PI/180,cos=Math.cos(a),sin=Math.sin(a);
+  const m=[.213+cos*.787-sin*.213,.715-cos*.715-sin*.715,.072-cos*.072+sin*.928,
+           .213-cos*.213+sin*.143,.715+cos*.285+sin*.140,.072-cos*.072-sin*.283,
+           .213-cos*.213-sin*.787,.715-cos*.715+sin*.715,.072+cos*.928+sin*.072];
+  for(let i=0;i<d.length;i+=4){
+    if(d[i+3]===0)continue;
+    const r=d[i],gg=d[i+1],b=d[i+2];
+    let nr=m[0]*r+m[1]*gg+m[2]*b,ng=m[3]*r+m[4]*gg+m[5]*b,nb=m[6]*r+m[7]*gg+m[8]*b;
+    const l=.299*nr+.587*ng+.114*nb;
+    nr=(l+(nr-l)*sat)*light;ng=(l+(ng-l)*sat)*light;nb=(l+(nb-l)*sat)*light;
+    d[i]=nr<0?0:nr>255?255:nr;d[i+1]=ng<0?0:ng>255?255:ng;d[i+2]=nb<0?0:nb>255?255:nb;
+  }
+  g.putImageData(data,0,0);
+  c.naturalWidth=w;c.naturalHeight=h;
+  return c;
+}
 function makeFlash(img){
   const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;
   const g=c.getContext("2d");g.drawImage(img,0,0);g.globalCompositeOperation="source-in";
@@ -1519,6 +1585,12 @@ class Painter {
     for(const [n,img] of charImgs){
       const m=charMeta[n];
       this.chars[n]={...m,img,flash:m.noFlash?null:makeFlash(img),layout:layoutFor(n,m),hover:hoverArt.has(n)};
+    }
+    // New guardians of the last four islands: recoloured copies of existing sheets.
+    for(const [name,r] of Object.entries(recolorArt)){
+      const base=this.chars[r.from];if(!base)continue;
+      const img=recolorSheet(base.img,r);
+      this.chars[name]={...base,img,flash:base.flash?makeFlash(img):null};
     }
     this.ninjaSheets=[this.chars["ninja-front"],this.chars["ninja-rear"]];
     this.coastalSheets=[this.chars["hero-front"],this.chars["hero-rear"]];
@@ -3446,7 +3518,7 @@ function menuPanel({subtitle,title,description,primary,secondary="",chapters=fal
 }
 function showMenu(){
   mode="menu";clearInput();$("hud").hidden=true;
-  menuPanel({subtitle:"עמק הרוחות",title:"נינג׳ת העמק",description:"22 שלבים – מאחו הרוחות ועד ארמון מלך הגאות. צא לקרב עם שתי חרבות, קאמהאמה וזאב מלווה.",
+  menuPanel({subtitle:"עמק הרוחות",title:"נינג׳ת העמק",description:`${levels.length} שלבים – מאחו הרוחות ועד כס השונית העתיקה. צא לקרב עם שתי חרבות, קאמהאמה וזאב מלווה.`,
     primary:selectedStage===0?"התחל לשחק":"לשלב "+(selectedStage+1),chapters:true});
 }
 function begin(i,bossRetry=false){
@@ -3468,7 +3540,7 @@ function finish(won){
     if(host)sendRoom(coop,{t:"end",round:coop.round,won:!!won});
     const bossBack=!won&&state.level.late&&state.activeBoss;
     if(coop){coop.nextStage=won?(last?0:i+1):i;coop.nextRetry=bossBack;}
-    menuPanel({subtitle:`שלב ${i+1} · ${state.level.name} · משחק משותף`,title:won?(last?"השלמתם יחד את כל 22 השלבים!":"ניצחתם יחד!"):"שני הנינג׳ות נפלו",
+    menuPanel({subtitle:`שלב ${i+1} · ${state.level.name} · משחק משותף`,title:won?(last?`השלמתם יחד את כל ${levels.length} השלבים!`:"ניצחתם יחד!"):"שני הנינג׳ות נפלו",
       description:won?(state.boss?`${state.boss.name} הובס.`:"השלב הושלם.")+(host?"":" המארח ממשיך לשלב הבא."):
         "כשנינג׳ה נופל, השני יכול להחזיר אותו לחיים בעזרת שיקוי."+(host?"":" המארח מחליט מתי לנסות שוב."),
       primary:host?(won?(last?"לשחק שוב מההתחלה":`לשלב ${i+2} יחד`):bossBack?"נסו שוב מול הבוס":"נסו שוב יחד"):"חלון החדר",
@@ -3477,7 +3549,7 @@ function finish(won){
     return;
   }
   menuPanel({subtitle:state.level.name,title:won?(last?"העמק שוב בטוח":"שלב הושלם"):"הנינג׳ה נפל",
-    description:won?(last&&i===unlocked?"מלך הגאות הובס, וכל 22 השלבים הושלמו!":state.bosses.length>1?state.bosses.map(b=>b.name).join(" ו")+" הובסו.":state.boss?`${state.boss.name} הובס.`:"ניקית את אחו הרוחות מאויבים."):state.level.late&&state.activeBoss?"אפשר לחזור ישירות לקרב הבוס.":"אפשר לנסות את אותו שלב שוב.",
+    description:won?(last&&i===unlocked?`השומרים האחרונים הובסו, וכל ${levels.length} השלבים הושלמו!`:state.bosses.length>1?state.bosses.map(b=>b.name).join(" ו")+" הובסו.":state.boss?`${state.boss.name} הובס.`:"ניקית את אחו הרוחות מאויבים."):state.level.late&&state.activeBoss?"אפשר לחזור ישירות לקרב הבוס.":"אפשר לנסות את אותו שלב שוב.",
     primary:won&&!last?`לשלב ${i+2}`:last&&won?"לשחק שוב":state.level.late&&state.activeBoss?"נסה שוב מול הבוס":"נסה שוב",secondary:"בחירת שלב"});
   $("primary").focus();
 }
