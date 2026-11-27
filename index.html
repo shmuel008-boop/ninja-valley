@@ -188,6 +188,7 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
         <button class="secondary" type="button" id="secondary" hidden></button>
         <button class="secondary" type="button" id="settings" aria-pressed="false" aria-controls="settingsDialog" hidden>הגדרות</button>
         <button class="secondary" type="button" id="coopButton" hidden>שחקו יחד</button>
+        <button class="secondary" type="button" id="saveButton" hidden>קוד שמירה</button>
         <button class="secondary" type="button" id="musicToggle" aria-label="מוזיקת רקע" aria-pressed="true"><span aria-hidden="true">♫</span>מוזיקה <span id="musicState" aria-hidden="true">פועלת</span></button>
       </div>
       <p class="settings-status" id="settingsStatus" role="status" hidden>בחירה חופשית פעילה. לחץ שוב על הגדרות כדי לבטל.</p>
@@ -206,6 +207,21 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
     <div class="menu-buttons">
       <button id="settingsSubmit" class="primary" type="submit">פתח את כל השלבים</button>
       <button id="settingsCancel" class="secondary" type="button">ביטול</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="saveDialog" class="settings-dialog" aria-labelledby="saveTitle">
+  <form id="saveForm" autocomplete="off">
+    <h2 id="saveTitle">קוד שמירה</h2>
+    <p>רשמו את הקוד. כדי להמשיך מאותו שלב בכל מכשיר, מקלידים אותו כאן.</p>
+    <p class="save-code" id="saveCurrent" dir="ltr" style="font-size:28px;font-weight:800;letter-spacing:3px;text-align:center;margin:6px 0 2px"></p>
+    <p id="saveStageText" style="text-align:center;margin:0 0 12px"></p>
+    <label for="saveInput">הזנת קוד</label>
+    <input id="saveInput" dir="ltr" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="NV-19-ABC">
+    <p id="saveError" role="alert"></p>
+    <div class="menu-buttons">
+      <button id="saveApply" class="primary" type="submit">טען קוד</button>
+      <button id="saveClose" class="secondary" type="button">סגור</button>
     </div>
   </form>
 </dialog>
@@ -370,38 +386,88 @@ for(let i=0;i<coastal.length;i++){
     intro:i===0?"F או ׳אנרגיית זאב׳ משחררים קאמהאמה סגולה. R לרכיבה.":"הבס את היצורים. חייך והמתקפות יתחדשו כששומר הזירה יופיע."});
 }
 
-// ---- Finale: four storm-touched islands, harder than anything before. Each has TWO new guardians.
-// The guardians use recoloured versions of existing art (see recolorArt in paint.mjs) until new art is drawn.
+// ---- Finale: four brand-new arenas (no rivers). Each has TWO new guardians with their own art.
 const finale=[
-  {name:"לגונת הסערה", ground:"#3e5a3a", tint:"#7f9fb8", warm:"#b9d2e6", fog:"#5c7f9e",
-    intro:"סערה מעל הלגונה – שני שומרים חדשים מחכים בקצה השביל",
+  {name:"רמת הסערה", ground:"#3b5134", tint:"#7f9fb8", path:"#9aa28a", warm:"#b9d2e6", leaf:"#8fb7d8", fog:"#5c7f9e", palette:12, density:.42, fx:"storm",
+    props:["stormTree","runeStone","stormBamboo"],
+    trail:[[1020,1190],[1010,1010],[770,850],[830,650],[1160,560],[1290,420],[1080,280],[1040,0]], arena:[1060,300],
+    intro:"סערה מעל הרמה – נחש הברקים ועוף הרעם מחכים במעגל האבן",
     bosses:[
       {name:"נחש הברקים",art:"storm-serpent",hp:2350,speed:96,reach:114,damage:29,moves:["storm","charge","swing"],rageMoves:["rain","storm","charge","ring"],color:"#9fd0ff",size:135,stride:102},
       {name:"עוף הרעם",art:"thunder-phoenix",hover:true,hp:2150,speed:136,reach:100,damage:28,moves:["rain","storm","charge"],rageMoves:["rain","charge","storm","rain"],color:"#a8b8ff",size:120,stride:120}]},
-  {name:"הר הגעש השחור", ground:"#2f2a2a", tint:"#8a5a4a", warm:"#ff7b4a", fog:"#4e3838",
-    intro:"האדמה בוערת. קוף הלבה ונציב האובסידיאן שומרים על הלוע",
+  {name:"הר הגעש השחור", ground:"#2e2826", tint:"#8a5a4a", path:"#6e5a50", warm:"#ff7b4a", leaf:"#ff9a52", fog:"#4e3838", palette:13, density:.14, fx:"ember",
+    props:["obsidianSpikes","lavaVent","charredGate"],
+    trail:[[700,1190],[720,1010],[1000,880],[1320,760],[1240,560],[920,470],[870,300],[900,0]], arena:[900,290],
+    intro:"האדמה בוערת. קוף הלבה ונציב האובסידיאן שומרים על המזבח",
     bosses:[
       {name:"קוף הלבה",art:"lava-ape",hp:2550,speed:104,reach:108,damage:30,moves:["quake","charge","swing","spray"],rageMoves:["quake","rain","charge","quake"],color:"#ff8a4d",size:158,stride:103},
       {name:"נציב האובסידיאן",art:"obsidian-warden",hp:2450,speed:100,reach:104,damage:29,moves:["charge","ring","swing"],rageMoves:["ring","quake","charge","storm"],color:"#c7a6ff",size:146,stride:109}]},
-  {name:"ביצת הצללים", ground:"#1f3533", tint:"#4f6f78", warm:"#9aa6d8", fog:"#4d4f8f",
-    intro:"בביצה החשוכה הצללים זזים מהר. אל תישארו במקום אחד",
+  {name:"יער הצללים", ground:"#1f2a1f", tint:"#4f6f78", path:"#6f6250", warm:"#9aa6d8", leaf:"#b38cf0", fog:"#4d4f8f", palette:14, density:.4, fx:"spores",
+    props:["lanternTree","mossGate","glowShrooms"],
+    trail:[[1400,1190],[1420,1020],[1150,900],[820,820],[700,620],[950,480],[1230,380],[1300,0]], arena:[1180,320],
+    intro:"ביער החשוך הצללים זזים מהר. אל תישארו במקום אחד",
     bosses:[
       {name:"גמל שלמה הצל",art:"shadow-mantis",hp:2650,speed:126,reach:112,damage:30,moves:["swing","rain","charge","spray"],rageMoves:["rain","storm","charge","ring"],color:"#8cf0b4",size:153,stride:117},
       {name:"אייל הצללים",art:"shadow-stag",hp:2550,speed:120,reach:96,damage:29,moves:["rain","charge","swing"],rageMoves:["rain","ring","charge","storm"],color:"#9ee7ff",size:134,stride:111}]},
-  {name:"כס השונית העתיקה", ground:"#2f514c", tint:"#6f9a8f", warm:"#e0b8ff", fog:"#4f8a9a",
-    intro:"הקרב האחרון: מלך השונית האפל ורונין הגאות מחכים בארמון",
+  {name:"חצר הארמון השקוע", ground:"#b08a5a", tint:"#d9b98a", path:"#e8d2a6", warm:"#ffe2a8", leaf:"#f6a58e", fog:"#c9a77a", palette:15, density:.07, fx:"dust",
+    props:["coralPillar","seaStatue","pearlShrine"],
+    trail:[[1020,1190],[1020,1010],[830,830],[1020,650],[1210,490],[1030,340],[1020,0]], arena:[1020,320],
+    intro:"הקרב האחרון: מלך השונית האפל ורונין הגאות מחכים בחצר הארמון",
     bosses:[
       {name:"מלך השונית האפל",art:"abyss-king",hp:3100,speed:110,reach:126,damage:31,moves:["swing","tide","charge","rain"],rageMoves:["tide","quake","storm","tide","charge"],color:"#b7a2ff",size:178,stride:119},
       {name:"רונין הגאות",art:"tide-ronin",hp:2700,speed:114,reach:112,damage:30,moves:["charge","ring","swing","rain"],rageMoves:["rain","quake","charge","storm"],color:"#7ff0e0",size:152,stride:108}]}
 ];
+// Helpers that lay out foes, potions and landmarks around each arena's trail.
+function trailPoint(trail,t){
+  // t in 0..1 along the polyline
+  const seg=[];let total=0;
+  for(let k=1;k<trail.length;k++){const d=Math.hypot(trail[k][0]-trail[k-1][0],trail[k][1]-trail[k-1][1]);seg.push(d);total+=d;}
+  let left=t*total;
+  for(let k=0;k<seg.length;k++){
+    if(left<=seg[k]||k===seg.length-1){
+      const u=seg[k]?Math.min(1,left/seg[k]):0,a=trail[k],b=trail[k+1];
+      const dx=b[0]-a[0],dy=b[1]-a[1],n=Math.hypot(dx,dy)||1;
+      return {x:a[0]+dx*u,y:a[1]+dy*u,nx:-dy/n,ny:dx/n};
+    }
+    left-=seg[k];
+  }
+}
+function trailDistance(trail,x,y){
+  let best=Infinity;
+  for(let k=1;k<trail.length;k++){
+    const [ax,ay]=trail[k-1],[bx,by]=trail[k],dx=bx-ax,dy=by-ay;
+    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
+    best=Math.min(best,Math.hypot(x-ax-dx*t,y-ay-dy*t));
+  }
+  return best;
+}
 for(let i=0;i<finale.length;i++){
-  const c=coastal[i], f=finale[i];
-  // More and mixed foes: every third foe gets a partner of another island's kind.
-  const extras=c.foes.filter((_,k)=>k%3===0).map(([id,x,y])=>[14+((id-14+1+i)%4),x+26,y+18]);
-  const bx=c.boss.x,by=c.boss.y;
-  const bosses=f.bosses.map((b,k)=>({...b,x:bx+(k?115:-115),y:by+(k?10:0)}));
-  levels.push({...c,...f,coast:i,late:true,mountable:true,layout:22+i,hard:2.55+i*.12,pressure:5,
-    foes:[...c.foes,...extras],boss:{...bosses[0],x:bx,y:by},bosses});
+  const f=finale[i],[ax,ay]=f.arena,start=f.trail[1];
+  const foes=[],potions=[],landmarks=[];
+  const kinds=[14,15,16,17,10,11,12,13];
+  const count=40+i*2;
+  for(let k=0;k<count*4&&foes.length<count;k++){
+    const p=trailPoint(f.trail,.15+.72*((k*.6180339)%1)), side=k%2?1:-1, off=45+((k*53)%190);
+    let x=p.x+p.nx*off*side, y=p.y+p.ny*off*side;
+    x=Math.max(90,Math.min(1950,x));y=Math.max(110,Math.min(1120,y));
+    if(Math.hypot(x-ax,y-ay)<230||Math.hypot(x-start[0],y-start[1])<250)continue;
+    foes.push([kinds[(k*3+i)%kinds.length],Math.round(x),Math.round(y)]);
+  }
+  for(let k=0;k<10;k++){
+    const p=trailPoint(f.trail,.12+.7*k/9), side=k%2?1:-1;
+    potions.push([Math.round(p.x+p.nx*38*side),Math.round(p.y+p.ny*38*side)]);
+  }
+  for(let gx=150;gx<1950;gx+=165)for(let gy=150;gy<1110;gy+=140){
+    const h=Math.sin(gx*12.9898+gy*78.233+i*31.7)*43758.5453, r=h-Math.floor(h);
+    const x=gx+(r-.5)*90, y=gy+((r*7)%1-.5)*70;
+    if(trailDistance(f.trail,x,y)<125||Math.hypot(x-ax,y-ay)<300||Math.hypot(x-start[0],y-start[1])<160)continue;
+    if(r<.35)continue;
+    landmarks.push([Math.round(x),Math.round(y),+(0.85+((r*13)%1)*.5).toFixed(2),Math.floor((r*29)%3)]);
+  }
+  const bosses=f.bosses.map((b,k)=>({...b,x:ax+(k?110:-110),y:ay+(k?12:0)}));
+  levels.push({...f,coast:4+i,finale:i,late:true,mountable:true,layout:22+i,hard:2.55+i*.12,pressure:5,
+    start,rivers:[],bridges:[],waterColors:["#555","#666","#777","#888","#999","#aaa","#bbb"],
+    foes,potions,landmarks,boss:{...bosses[0],x:ax,y:ay},bosses});
 }
 
 // ---- Water: rivers are curves x = f(y). Bridges are the only dry crossings.
@@ -925,7 +991,7 @@ function windAt(x,y,t){
   return Math.sin(t*1.15+x*.0042+y*.0017)*wind.breeze+Math.sin(t*2.3+x*.011+y*.007)*.15
     +gustBand(x,y,t)*wind.gust+wind.bias;
 }
-const sway={pine:.03,bamboo:.075,fern:.11,fungus:.018,snowpine:.022,drybush:.12,palm:.045,moonWillow:.035,tropicPalm:.068,birdPlant:.10,emberOrchid:.088,rootMangrove:.034,nightLotus:.068};
+const sway={stormTree:.02,stormBamboo:.09,lanternTree:.025,glowShrooms:.03,pine:.03,bamboo:.075,fern:.11,fungus:.018,snowpine:.022,drybush:.12,palm:.045,moonWillow:.035,tropicPalm:.068,birdPlant:.10,emberOrchid:.088,rootMangrove:.034,nightLotus:.068};
 
 function pathCenter(y,layout){
   return 1020+Math.sin(y/230+layout*.29)*136+Math.sin(y/116+layout*.22)*44;
@@ -952,7 +1018,11 @@ const grassColors=[
   ["#3b6135","#638237","#7b983f","#9bad51","#b8bf60"],
   ["#4c423c","#5d513e","#736145","#88714b","#b38a53"],
   ["#284847","#375a57","#4a7167","#5e8273","#80a18a"],
-  ["#375b50","#477864","#63927a","#78a58b","#a2bd9b"]
+  ["#375b50","#477864","#63927a","#78a58b","#a2bd9b"],
+  ["#2f4a35","#3f5f42","#527250","#67865e","#88a07a"],   // 12 storm plateau
+  ["#3a302c","#4a3b33","#5c4636","#73533a","#8f6640"],   // 13 volcanic ash
+  ["#1f2d24","#2a3a2c","#384934","#4a5a3e","#5e6c4a"],   // 14 shadow forest
+  ["#a88a58","#b99a64","#c9aa70","#d7ba80","#e6cc95"]    // 15 sunken courtyard (dry)
 ];
 // Mix a hex colour toward another (used to build the sun-lit layer the wind reveals).
 function mix(a,b,t){
@@ -1155,7 +1225,27 @@ function islandPath(y,level) {
   }
   return points[points.length-1][0];
 }
+function finaleGround(g,level,texture,rand){
+  // Seamless painted ground, tiled at its own scale, then soft light patches and the arena seal.
+  g.fillStyle=level.ground;g.fillRect(0,0,W,H);
+  if(texture){
+    const tile=document.createElement("canvas"),T=700;tile.width=T;tile.height=T;
+    tile.getContext("2d").drawImage(texture,0,0,T,T);
+    g.save();g.fillStyle=g.createPattern(tile,"repeat");g.fillRect(0,0,W,H);g.restore();
+  }
+  for(let i=0;i<34;i++){
+    const x=rand()*W,y=rand()*H,r=150+rand()*140;
+    g.save();g.translate(x,y);g.scale(1.34,.49);
+    glow(g,0,0,r,i%2?level.warm:level.fog,.10);g.restore();
+  }
+  const [ax,ay]=level.arena;
+  if(level.arenaImg){
+    const w=600,h=w*.64;
+    g.save();g.globalAlpha=.95;g.drawImage(level.arenaImg,ax-w/2,ay-h/2,w,h);g.restore();
+  }
+}
 function islandGround(g,level,texture,rand){
+  if(level.finale!=null){finaleGround(g,level,texture,rand);return;}
   g.fillStyle=level.ground;g.fillRect(0,0,W,H);
   g.save();g.globalAlpha=.59;g.drawImage(texture,0,0,W,H);g.restore();
   for(let i=0;i<51;i++){
@@ -1255,7 +1345,7 @@ function terrainArt(g,grass,level,texture) {
   // Avoid drawing trail paint over the banks and bridges in the island arenas.
   if(level.coast!=null){
     g.beginPath();g.rect(0,0,W,H);
-    for(const r of level.rivers){
+    for(const r of level.rivers||[]){
       const half=r.width/2+15;
       g.moveTo(water.riverX(r,0)-half,0);
       for(let y=10;y<H;y+=10)g.lineTo(water.riverX(r,y)-half,y);
@@ -1283,6 +1373,8 @@ function terrainArt(g,grass,level,texture) {
       const keep=level.density??(biome==="desert"?.09:biome==="snow"?.16:biome==="sky"?.2:1);
       if(keep<1&&rand()>keep)continue;
       if(level.rivers&&(water.wet(level,x,y,14)||water.onBridge(level,x,y,6)))continue;
+      // Keep the guardians' seal visible in the finale arenas.
+      if(level.arena&&((x-level.arena[0])/290)**2+((y-level.arena[1])/180)**2<1)continue;
       const patch=meadowPattern(x,y);
       const low=rand()<.13;
       const size=(low?20+rand()*12:33+rand()*24)*(1+patch*.26)*(keep<1?.8:1);
@@ -1306,7 +1398,11 @@ const props={
   jadeGate:{art:17,height:156}, bronzeLamp:{art:18,height:87}, moonWillow:{art:19,height:174}, eclipseGate:{art:20,height:188},
   tropicPalm:{art:21,height:173,tall:true}, flowerRock:{art:22,height:52}, birdPlant:{art:23,height:79},
   basaltColumns:{art:24,height:117,tall:true}, emberOrchid:{art:25,height:58}, pumice:{art:26,height:46},
-  rootMangrove:{art:27,height:130,tall:true}, nightLotus:{art:28,height:56}, coralTemple:{art:29,height:130,tall:true}
+  rootMangrove:{art:27,height:130,tall:true}, nightLotus:{art:28,height:56}, coralTemple:{art:29,height:130,tall:true},
+  stormTree:{art:30,height:165,tall:true}, runeStone:{art:31,height:120,tall:true}, stormBamboo:{art:32,height:140,tall:true},
+  obsidianSpikes:{art:33,height:118,tall:true}, lavaVent:{art:34,height:92}, charredGate:{art:35,height:140,tall:true},
+  lanternTree:{art:36,height:175,tall:true}, mossGate:{art:37,height:150,tall:true}, glowShrooms:{art:38,height:100},
+  coralPillar:{art:39,height:158,tall:true}, seaStatue:{art:40,height:132,tall:true}, pearlShrine:{art:41,height:120,tall:true}
 };
 
 function worldSprite(g,img,height,mirror=false,dx=0,dy=0,stretch=1) {
@@ -1372,6 +1468,43 @@ embeddedImages["chars/female.webp"]="chars-female.webp";
 embeddedImages["chars/pink-wolf.webp"]="chars-pink-wolf.webp";
 charMeta["female"]={grid:4,fig:0.7734,base:.92,frames:16,noFlash:true};
 charMeta["pink-wolf"]={grid:4,fig:0.474,base:.92,frames:16,noFlash:true};
+// Finale guardians (new art).
+embeddedImages["chars/storm-serpent.webp"]="chars-storm-serpent.webp";
+charMeta["storm-serpent"]={grid:4,fig:0.7131,base:.92,frames:16};
+embeddedImages["chars/thunder-phoenix.webp"]="chars-thunder-phoenix.webp";
+charMeta["thunder-phoenix"]={grid:4,fig:0.6871,base:.92,frames:16};
+embeddedImages["chars/lava-ape.webp"]="chars-lava-ape.webp";
+charMeta["lava-ape"]={grid:4,fig:0.7079,base:.92,frames:16};
+embeddedImages["chars/obsidian-warden.webp"]="chars-obsidian-warden.webp";
+charMeta["obsidian-warden"]={grid:4,fig:0.7079,base:.92,frames:16};
+embeddedImages["chars/shadow-mantis.webp"]="chars-shadow-mantis.webp";
+charMeta["shadow-mantis"]={grid:4,fig:0.7131,base:.92,frames:16};
+embeddedImages["chars/shadow-stag.webp"]="chars-shadow-stag.webp";
+charMeta["shadow-stag"]={grid:4,fig:0.7183,base:.92,frames:16};
+embeddedImages["chars/abyss-king.webp"]="chars-abyss-king.webp";
+charMeta["abyss-king"]={grid:4,fig:0.6558,base:.92,frames:16};
+embeddedImages["chars/tide-ronin.webp"]="chars-tide-ronin.webp";
+charMeta["tide-ronin"]={grid:4,fig:0.7183,base:.92,frames:16};
+embeddedImages["art/prop-30.webp"]="art-prop-30.webp";
+embeddedImages["art/prop-31.webp"]="art-prop-31.webp";
+embeddedImages["art/prop-32.webp"]="art-prop-32.webp";
+embeddedImages["art/prop-33.webp"]="art-prop-33.webp";
+embeddedImages["art/prop-34.webp"]="art-prop-34.webp";
+embeddedImages["art/prop-35.webp"]="art-prop-35.webp";
+embeddedImages["art/prop-36.webp"]="art-prop-36.webp";
+embeddedImages["art/prop-37.webp"]="art-prop-37.webp";
+embeddedImages["art/prop-38.webp"]="art-prop-38.webp";
+embeddedImages["art/prop-39.webp"]="art-prop-39.webp";
+embeddedImages["art/prop-40.webp"]="art-prop-40.webp";
+embeddedImages["art/prop-41.webp"]="art-prop-41.webp";
+embeddedImages["art/island-ground-4.webp"]="art-island-ground-4.webp";
+embeddedImages["art/island-ground-5.webp"]="art-island-ground-5.webp";
+embeddedImages["art/island-ground-6.webp"]="art-island-ground-6.webp";
+embeddedImages["art/island-ground-7.webp"]="art-island-ground-7.webp";
+embeddedImages["art/finale-arena-0.webp"]="art-finale-arena-0.webp";
+embeddedImages["art/finale-arena-1.webp"]="art-finale-arena-1.webp";
+embeddedImages["art/finale-arena-2.webp"]="art-finale-arena-2.webp";
+embeddedImages["art/finale-arena-3.webp"]="art-finale-arena-3.webp";
 // Second player: island outfit and riding the pink wolf.
 embeddedImages["chars/female-island.webp"]="chars-female-island.webp";
 embeddedImages["chars/female-ride-front.webp"]="chars-female-ride-front.webp";
@@ -1383,8 +1516,8 @@ charMeta["female-ride-front"]={grid:4,fig:0.7374,base:.92,frames:16,noFlash:true
 charMeta["female-ride-rear"]={grid:4,fig:0.7274,base:.92,frames:16,noFlash:true};
 charMeta["female-rider-front"]={grid:4,fig:0.7812,base:.92,frames:16,noFlash:true};
 charMeta["female-rider-rear"]={grid:4,fig:0.7915,base:.92,frames:16,noFlash:true};
-const bossArt=new Set(["lagoon-raptor","ember-ape","lotus-mantis","coral-warden","reef-king","sand-ruler", "river-king", "frost-dragon", "snow-griffin", "phoenix", "celestial-kirin","jade-serpent","bronze-warden","moon-stag","eclipse-ronin"]);
-const hoverArt=new Set(["frost-dragon", "snow-griffin", "phoenix"]);
+const bossArt=new Set(["storm-serpent","thunder-phoenix","lava-ape","obsidian-warden","shadow-mantis","shadow-stag","abyss-king","tide-ronin","lagoon-raptor","ember-ape","lotus-mantis","coral-warden","reef-king","sand-ruler", "river-king", "frost-dragon", "snow-griffin", "phoenix", "celestial-kirin","jade-serpent","bronze-warden","moon-stag","eclipse-ronin"]);
+const hoverArt=new Set(["frost-dragon", "snow-griffin", "phoenix", "thunder-phoenix"]);
 function layoutFor(name,m){
   const turn=m.frames>=19?16:null, death=m.frames>=24?19:null;
   if(bossArt.has(name))return {walk:[0,8],windup:[8,9,10],strike:[11,12],cast:13,hurt:14,down:15,turn,idle:0};
@@ -1582,11 +1715,11 @@ class Painter {
     const [grass,images,details,runFrames,charImgs,bladeAtlases,islandTextures,coastalRun,coastalBlades]=await Promise.all([
       loadImage("art/meadow.webp"),
       Promise.all(spriteIds.map(async i=>[i,await loadImage("art/sprite-"+i+".webp")])),
-      Promise.all(Array.from({length:30},(_,i)=>i===10?null:loadImage("art/prop-"+i+".webp"))),
+      Promise.all(Array.from({length:42},(_,i)=>i===10?null:loadImage("art/prop-"+i+".webp"))),
       loadImage("art/ninja-run-atlas.webp").then(rigRunAtlas).catch(()=>null),
       Promise.all(charNames.map(async n=>[n,await loadImage("chars/"+n+".webp")])),
       Promise.all(blades.map((_,i)=>loadImage("art/ninja-blade-"+i+".webp").catch(()=>null))),
-      Promise.all(Array.from({length:4},(_,i)=>loadImage("art/island-ground-"+i+".webp"))),
+      Promise.all(Array.from({length:8},(_,i)=>loadImage("art/island-ground-"+i+".webp"))),
       loadImage("art/coastal-run.webp"),
       Promise.all(["cut","diagonal","spin"].map(name=>loadImage("art/coastal-"+name+".webp")))
     ]);
@@ -1599,13 +1732,14 @@ class Painter {
     }
     // New guardians of the last four islands: recoloured copies of existing sheets.
     for(const [name,r] of Object.entries(recolorArt)){
-      const base=this.chars[r.from];if(!base)continue;
+      const base=this.chars[r.from];if(!base||this.chars[name])continue;
       const img=recolorSheet(base.img,r);
       this.chars[name]={...base,img,flash:base.flash?makeFlash(img):null};
     }
     this.ninjaSheets=[this.chars["ninja-front"],this.chars["ninja-rear"]];
     this.coastalSheets=[this.chars["hero-front"],this.chars["hero-rear"]];
     this.islandTextures=islandTextures;
+    this.finaleArenas=await Promise.all([0,1,2,3].map(i=>loadImage("art/finale-arena-"+i+".webp").catch(()=>null)));
     this.coastalRun=coastalFigure.run.map(fig=>({img:coastalRun,fig,grid:4,base:.92}));
     this.coastalBlades=coastalBlades.map((img,i)=>({img,fig:coastalFigure.blade[i]}));
     try{
@@ -1637,6 +1771,7 @@ class Painter {
   setLevel(state){
     if(this.layout!==state.level.layout){
       const land=this.land.getContext("2d");land.clearRect(0,0,W,H);
+      state.level.arenaImg=state.level.finale!=null?this.finaleArenas?.[state.level.finale]:null;
       this.tufts=terrainArt(land,this.grass,state.level,this.islandTextures[state.level.coast]);this.layout=state.level.layout;this.grassTime=null;
       this.coastal=state.level.coast!=null;
       this.miniature=document.createElement("canvas");
@@ -2128,8 +2263,8 @@ class Painter {
       }
       g.globalAlpha=1;return;
     }
-    if(level.coast===1||level.coast===2){
-      const ember=level.coast===1;
+    if(level.coast===1||level.coast===2||level.fx==="ember"||level.fx==="spores"){
+      const ember=level.coast===1||level.fx==="ember";
       for(let i=0;i<43;i++){
         const x=(i*179.29+time*(ember?43:17)+Math.sin(time+i)*12)%(W+90)-40;
         const y=H-(i*91.76+time*(ember?27:8))%(H+45);
@@ -2372,7 +2507,7 @@ const repeatKeys=["KeyJ","KeyK","Space"];
 const moveKeys = new Set(["KeyA","KeyD","KeyW","KeyS","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"]);
 const isTouch = matchMedia("(pointer: coarse)");
 const cam={x:0,y:0}, input={x:0,y:0};
-const solidRadius={tropicPalm:13,flowerRock:16,basaltColumns:23,pumice:15,rootMangrove:18,coralTemple:23,rock:26,pine:15,stone:22,tent:32,fungus:17,lantern:10,cactus:14,pillar:19,snowpine:15,snowrock:26,palm:14,sandrock:26,snowlantern:10,bronzeLamp:13,moonWillow:18};
+const solidRadius={stormTree:16,runeStone:20,stormBamboo:12,obsidianSpikes:24,lavaVent:22,charredGate:14,lanternTree:18,mossGate:14,glowShrooms:16,coralPillar:16,seaStatue:24,pearlShrine:22,tropicPalm:13,flowerRock:16,basaltColumns:23,pumice:15,rootMangrove:18,coralTemple:23,rock:26,pine:15,stone:22,tent:32,fungus:17,lantern:10,cactus:14,pillar:19,snowpine:15,snowrock:26,palm:14,sandrock:26,snowlantern:10,bronzeLamp:13,moonWillow:18};
 const wrapAngle=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 const decay=(value,dt)=>Math.max(0,value-dt);
 const spreadAngles=[-.26,0,.26];
@@ -2392,6 +2527,7 @@ function islandScenery(level){
     const y=i%4===2?v*135:i%4===3?H-v*103:v*H;
     list.push({x,y,s:.68+(i*.23)% .75,kind:level.props[i%3===0?1:0]});
   }
+  if(level.finale!=null)return list;
   const third=level.coast===1?"emberOrchid":level.props[2];
   for(let i=0;i<55;i++){
     const x=130+(i*237.319+level.coast*112)%(W-260);
@@ -3519,6 +3655,7 @@ function menuPanel({subtitle,title,description,primary,secondary="",chapters=fal
   settings.setAttribute("aria-pressed",String(freeSelection));
   $("settingsStatus").hidden=!chapters||!freeSelection;
   $("coopButton").hidden=!chapters;
+  $("saveButton").hidden=!chapters;
   const list=$("chapters");list.replaceChildren();
   if(chapters) levels.forEach((level,i)=>{
     const b=document.createElement("button");b.type="button";b.textContent=`${i+1} · ${level.name}`;b.disabled=!freeSelection&&i>unlocked;
@@ -4109,6 +4246,39 @@ function startRoomLoop(room){
 }
 
 $("coopButton").addEventListener("click",openRoom);
+// ===== Save code: the highest unlocked stage, with a 3-letter check so typos are caught. =====
+const saveAlphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function saveCheck(stage){
+  let h=Math.imul(stage+17,2654435761)^0x9E3779B9;h=Math.imul(h^(h>>>15),2246822507)>>>0;
+  return saveAlphabet[h&31]+saveAlphabet[(h>>>5)&31]+saveAlphabet[(h>>>10)&31];
+}
+function makeSaveCode(index){const n=index+1;return `NV-${String(n).padStart(2,"0")}-${saveCheck(n)}`;}
+function readSaveCode(text){
+  const m=String(text||"").toUpperCase().replace(/[^A-Z0-9]/g,"").match(/^NV(\d{2})([A-Z2-9]{3})$/);
+  if(!m)return null;
+  const n=Number(m[1]);
+  if(n<1||n>levels.length||saveCheck(n)!==m[2])return null;
+  return n-1;
+}
+const saveDialog=$("saveDialog");
+function showSave(){
+  $("saveCurrent").textContent=makeSaveCode(unlocked);
+  label("saveStageText",`פתוח עד שלב ${unlocked+1} · ${levels[unlocked].name}`);
+  $("saveInput").value="";label("saveError","");
+  if(!saveDialog.open)saveDialog.showModal();
+}
+$("saveButton").addEventListener("click",showSave);
+$("saveClose").addEventListener("click",()=>saveDialog.close());
+$("saveForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const stage=readSaveCode($("saveInput").value);
+  if(stage==null){label("saveError","הקוד לא תקין. בדקו את האותיות והמספרים.");return;}
+  unlocked=stage;selectedStage=stage;
+  try{localStorage.setItem(saveKey,String(unlocked));}catch{}
+  makeLevel(selectedStage);showMenu();
+  $("saveCurrent").textContent=makeSaveCode(unlocked);
+  label("saveStageText",`נטען! פתוח עד שלב ${unlocked+1} · ${levels[unlocked].name}`);label("saveError","");
+});
 $("coopCreate").addEventListener("click",()=>connectRoom("create"));
 $("coopForm").addEventListener("submit",event=>{
   event.preventDefault();
