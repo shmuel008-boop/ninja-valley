@@ -1524,6 +1524,14 @@ function layoutFor(name,m){
   return {walk:[0,12],windup:[12],strike:[13,14],cast:null,hurt:15,down:15,turn,death,idle:turn??0};
 }
 const recolorArt={
+  // Third player (white-clad ninja + black wolf). Real sheets with these names replace these automatically.
+  "white":{from:"female",hue:0,sat:.1,light:1.32},
+  "white-island":{from:"female-island",hue:0,sat:.1,light:1.32},
+  "white-ride-front":{from:"female-ride-front",hue:0,sat:.08,light:.95},
+  "white-ride-rear":{from:"female-ride-rear",hue:0,sat:.08,light:.95},
+  "white-rider-front":{from:"female-rider-front",hue:0,sat:.08,light:.95},
+  "white-rider-rear":{from:"female-rider-rear",hue:0,sat:.08,light:.95},
+  "dark-wolf":{from:"pink-wolf",hue:0,sat:.08,light:.34},
   "storm-serpent":{from:"jade-serpent",hue:150,sat:1.15,light:1},
   "thunder-phoenix":{from:"phoenix",hue:200,sat:1.1,light:1.02},
   "lava-ape":{from:"ember-ape",hue:-18,sat:1.35,light:.82},
@@ -1792,13 +1800,14 @@ class Painter {
       const pose=o.hp<=0||o.flash>.08?7:o.orb>.04?6:o.blade>0?(o.slashApplied?5:4):o.dash>0?3:o.moving?1+(Math.floor(o.step*2/Math.PI)&1):0;
       if(o.orb>.12)glow(g,flip?-17:17,-32,27,"#f5a3e0",.62);
       if(o.moving)g.rotate(Math.sin(o.step)*.047);
-      drawChar(g,o.coastal&&this.chars["female-island"]?this.chars["female-island"]:this.chars.female,pose+(back?8:0),76,flip,-Math.abs(step)*1.8);
+      const who=o.slot===2?"white":"female";
+      drawChar(g,o.coastal&&this.chars[who+"-island"]?this.chars[who+"-island"]:this.chars[who],pose+(back?8:0),76,flip,-Math.abs(step)*1.8);
       g.restore();return;
     }
     if(kind==="hero"&&o.mounted){
       shadow(g,1.5);
       const back=Math.sin(o.dir)<-.15;
-      const pre=o.coopPartner?"female-":"";
+      const pre=o.coopPartner?(o.slot===2?"white-":"female-"):"";
       const ch=o.coastal?this.chars[pre+(back?"rider-rear":"rider-front")]:this.chars[pre+(back?"ride-rear":"ride-front")];
       let pose=o.moving?Math.floor(o.step*8/TAU)%8:8;
       if(o.dash>0||o.powerRush>0)pose=14;
@@ -1809,7 +1818,7 @@ class Painter {
       if(o.powerCharge>0)pose=12;
       if(o.orb>.12||o.powerRush>0&&o.rushArt?.kind==="beam")pose=13;
       if(o.flash>.08)pose=15;
-      const w=o.coopPartner?this.pinkWolfActor:this.wolfActor;
+      const w=o.coopPartner?state.partnerWolves?.[o.slot-1]:this.wolfActor;
       if(w?.coastal&&(w.energyCharge>0||w.energyRelease>0)){
         pose=w.energyCharge>0?8:14;
         const sx=Math.cos(w.energyDir),sy=Math.sin(w.energyDir);
@@ -1836,7 +1845,7 @@ class Painter {
       if(o.engaged&&o.hp>0)ell(g,0,-1,26,9,null,0,"#f7d3869d");
       if(o.energyCharge>0||o.energyRelease>0)
         glow(g,Math.cos(o.energyDir)*34,-27,o.energyCharge>0?22:35,"#bb7dff",.68);
-      this.creature(g,o,o.pink?this.chars["pink-wolf"]:o.coastal?this.chars["wolf-armor"]:this.chars.wolf,time,flip,42,"wolf");
+      this.creature(g,o,o.dark?this.chars["dark-wolf"]:o.pink?this.chars["pink-wolf"]:o.coastal?this.chars["wolf-armor"]:this.chars.wolf,time,flip,42,"wolf");
       if(o.flash>.12)glow(g,0,-25,32,"#f8b78a",.32);
       g.restore();return;
     }else if(this.chars[o.art]){
@@ -2391,10 +2400,11 @@ class Painter {
     if(state.activeBoss)for(const b of state.bosses)if(b.hp>0)ell(g,b.x/W*w,b.y/H*h,5,5,"#b7443c",0,"#ffe2a3");
     if(state.wolf.hp>0)this.mapMark(state.wolf,"#edcb83",2.4);
     if(state.wolf.target?.hp>0)this.mapMark(state.wolf.target,"#fbe4af",3.5);
-    if(state.partner){
-      this.mapMark(state.partner,"#382137",4.5);
-      this.mapMark(state.partner,"#ffc0df",3.3);
-      if(state.pinkWolf.hp>0)this.mapMark(state.pinkWolf,"#f79dc7",2.4);
+    for(const [k,p] of (state.partners||[]).entries()){
+      const pw=state.partnerWolves[k];
+      this.mapMark(p,"#382137",4.5);
+      this.mapMark(p,k?"#ffffff":"#ffc0df",3.3);
+      if(pw.hp>0)this.mapMark(pw,k?"#3a3a44":"#f79dc7",2.4);
     }
     this.mapMark(state.hero,"#28372d",4.4);this.mapMark(state.hero,"#fff3b9",3.3);
   }
@@ -2408,7 +2418,7 @@ class Painter {
     }
     const g=this.g,d=this.dpr,z=this.zoom;
     this.hitStopped=state.hitStop>0;
-    this.wolfActor=state.wolf;this.pinkWolfActor=state.pinkWolf||null;
+    this.wolfActor=state.wolf;
     g.setTransform(d,0,0,d,0,0);g.fillStyle=state.level.ground;g.fillRect(0,0,this.width,this.height);
     g.scale(z,z);
     g.translate(-cam.x+Math.sin(time*98)*state.shake,-cam.y+Math.sin(time*79)*state.shake*.43);
@@ -2419,7 +2429,7 @@ class Painter {
     for(const p of state.scenery)if(contains(p,left,top,right,bottom))queue.push(p);
     for(const e of enemies)if((e.hp>0||e.fade>0)&&contains(e,left,top,right,bottom))queue.push(e);
     queue.push(state.hero);if(!state.hero.mounted)queue.push(state.wolf);
-    if(state.partner){queue.push(state.partner);if(!state.partner.mounted)queue.push(state.pinkWolf);}
+    for(const [k,p] of (state.partners||[]).entries()){queue.push(p);if(!p.mounted)queue.push(state.partnerWolves[k]);}
     queue.sort(depth);
     const grassTick=this.grassTime===null?0:time-this.grassTime;
     this.grassTime=time;
@@ -2427,8 +2437,10 @@ class Painter {
     if(state.hero.moving||state.hero.blade>0)pressers.push(state.hero);
     if(!state.hero.mounted&&state.wolf.hp>0&&(state.wolf.moving||state.wolf.pounce>0))pressers.push(state.wolf);
     for(const e of enemies)if(e.hp>0&&e.moving)pressers.push(e);
-    if(state.partner?.moving)pressers.push(state.partner);
-    if(state.pinkWolf?.moving&&!state.partner?.mounted)pressers.push(state.pinkWolf);
+    for(const [k,p] of (state.partners||[]).entries()){
+      if(p.moving)pressers.push(p);
+      if(state.partnerWolves[k].moving&&!p.mounted)pressers.push(state.partnerWolves[k]);
+    }
     brushMeadow(this.tufts,pressers,time,grassTick);
     const biome=state.level.biome;
     if(biome!=="desert"&&biome!=="snow"&&!this.lite)this.windSheen(g,left,top,right,bottom,time);
@@ -2452,7 +2464,7 @@ class Painter {
       if(grass.x>=grassLeft&&grass.x<=grassRight)drawGrass(g,this.grassFrames,grass,time);
     }
     for(const p of state.potions)if(contains(p,left,top,right,bottom))this.potion(g,p,time);
-    if(state.partner)for(const party of [state.hero,state.partner]){
+    if(state.partners?.length)for(const party of [state.hero,...state.partners]){
       if(party.hp>0)continue;
       glow(g,party.x,party.y-18,38,"#f9c9a0",.45);
       g.font="bold 17px system-ui";g.textAlign="center";g.fillStyle="#ffe6c7";
@@ -2621,7 +2633,7 @@ function makeLevel(index, bossRetry=false) {
   const shared=coop?.round>0;
   // Two players: stage 1 keeps its special co-op tuning; every other stage is a bit tougher.
   const level=shared?(index===0?{...levels[0],hard:1.15,pressure:5,
-    boss:{...levels[1].boss,hp:455,damage:17}}:{...levels[index],hard:(levels[index].hard||1)*1.15}):levels[index];
+    boss:{...levels[1].boss,hp:455,damage:17}}:{...levels[index],hard:(levels[index].hard||1)*(coop?.players===3?1.3:1.15)}):levels[index];
   const hard=level.hard||1;
   const keepDry=(x,y,pad)=>{
     if(level.coast==null||!water.wet(level,x,y,pad))return {x,y};
@@ -2679,11 +2691,16 @@ function makeLevel(index, bossRetry=false) {
     if(bossRetry){state.hero.y=603;state.wolf.y=625;}
   }
   state.playerTeam=[state.hero,state.wolf];
+  state.partners=[];state.partnerWolves=[];state.partner=null;state.pinkWolf=null;
   if(shared){
-    state.partner={...state.hero,x:state.hero.x+78,y:state.hero.y+14,coopPartner:true,rushHit:new Set()};
-    state.pinkWolf={...state.wolf,x:state.partner.x+38,y:state.partner.y+19,pink:true};
-    state.playerTeam.push(state.partner,state.pinkWolf);
-    state.partnerUses=state.uses.slice();
+    const count=clamp((coop?.players||2)-1,1,2);
+    for(let k=0;k<count;k++){
+      const p={...state.hero,x:state.hero.x+78-k*150,y:state.hero.y+14+k*30,coopPartner:true,slot:k+1,rushHit:new Set(),uses:state.uses.slice()};
+      const pw={...state.wolf,x:p.x+38,y:p.y+19,pink:true,dark:k===1};
+      state.partners.push(p);state.partnerWolves.push(pw);
+      state.playerTeam.push(p,pw);
+    }
+    state.partner=state.partners[0];state.pinkWolf=state.partnerWolves[0];
   }
   render.setLevel(state);
   camera(true);
@@ -2694,14 +2711,16 @@ function makeLevel(index, bossRetry=false) {
 }
 
 function localHero(){
-  return coop?.role==="guest"&&state.partner?state.partner:state.hero;
+  return coop?.role==="guest"&&state.partners?.[coop.slot-1]||state.hero;
 }
 function localWolf(){
-  return coop?.role==="guest"&&state.pinkWolf?state.pinkWolf:state.wolf;
+  return coop?.role==="guest"&&state.partnerWolves?.[coop.slot-1]||state.wolf;
 }
+function allHeroes(){return [state.hero,...(state.partners||[])];}
+function wolfOf(h){return h.coopPartner?state.partnerWolves[h.slot-1]:state.wolf;}
 function camera(snap=false){
   const own=localHero();
-  const hero=own.hp>0||!state.partner?own:own===state.partner?state.hero:state.partner;
+  const hero=own.hp>0||!state.partners?.length?own:allHeroes().find(x=>x.hp>0)||own;
   const x=clamp(hero.x-render.width/(2*render.zoom),0,Math.max(0,W-render.width/render.zoom));
   const y=clamp(hero.y-render.height*.54/render.zoom,0,Math.max(0,H-render.height/render.zoom));
   cam.x+=(x-cam.x)*(snap?1:.14);cam.y+=(y-cam.y)*(snap?1:.14);
@@ -2754,7 +2773,7 @@ function updateHud(){
   const {boss,activeBoss,objectiveCount,enemies}=state;
   const hero=localHero(),wolf=localWolf();
   label("heroHudLabel",hero.coopPartner?"נינג׳ת הגאות":"נינג׳ה");
-  label("wolfHudLabel",wolf.pink?"זאב ורוד":"זאב");
+  label("wolfHudLabel",wolf.dark?"זאב שחור":wolf.pink?"זאב ורוד":"זאב");
   label("heroNum",Math.ceil(hero.hp));fill("heroFill",hero.hp/hero.max);
   $("mountBtn").hidden=!state.level.mountable;
   $("wolfEnergyBtn").hidden=state.level.coast==null;
@@ -2950,7 +2969,8 @@ function damageHero(e,amount,h=state.hero){
 }
 function damageWolf(e,amount,w=state.wolf){
   if(w===state.wolf&&state.hero.mounted){damageHero(e,amount);return;}
-  if(w===state.pinkWolf&&state.partner?.mounted){damageAlly(e,state.partner,amount);return;}
+  const rider=(state.partners||[]).find(p=>wolfOf(p)===w);
+  if(rider?.mounted){damageAlly(e,rider,amount);return;}
   if(w.hp<=0||w.flash>0)return;
   w.hp=Math.max(0,w.hp-amount);w.flash=.48;
   move(w,heading(e,w),18,11);
@@ -2965,7 +2985,7 @@ function shoot(o,dir,damage,color,{speed=600,life=1.15,radius=20,pierce=false,en
   state.shots.push({...along(o,dir,enemy?17:wolf?14:32),dir,damage,color,speed,life,radius,pierce,enemy,wolf,hit:new Set()});
 }
 function axis(h){
-  if(h?.coopPartner&&coop?.role==="host")return remoteInput()||{x:0,y:0};
+  if(h?.coopPartner&&coop?.role==="host"){const l=linkOf(h);return l?.remote&&performance.now()<l.until?l.remote:{x:0,y:0};}
   input.x=Number(keys.has("KeyD")||keys.has("ArrowRight"))-Number(keys.has("KeyA")||keys.has("ArrowLeft"))+touch.x;
   input.y=Number(keys.has("KeyS")||keys.has("ArrowDown"))-Number(keys.has("KeyW")||keys.has("ArrowUp"))+touch.y;
   return input;
@@ -2983,7 +3003,7 @@ const wolfEnergy={
   damage:112, speed:740, life:1.22, radius:35, acquire:550
 };
 function commandWolfEnergy(h=state.hero){
-  const level=state.level, w=h.coopPartner?state.pinkWolf:state.wolf;
+  const level=state.level, w=wolfOf(h);
   if(level.coast==null)return;
   if(w.hp<=0){note("אסוף שיקוי חיים כדי לרפא את הזאב");return;}
   if(w.energyWait>0||w.energyCharge>0)return;
@@ -3017,7 +3037,7 @@ function updateWolfEnergy(w,h,dt){
 }
 
 function toggleMount(h=state.hero){
-  const w=h.coopPartner?state.pinkWolf:state.wolf;
+  const w=wolfOf(h);
   if(!state.level.mountable)return;
   if(h.blade||h.dash||h.special||h.orb>0)return;
   if(!h.mounted&&w.hp<=0){note("אסוף שיקוי חיים כדי להחזיר את הזאב");return;}
@@ -3032,10 +3052,10 @@ function toggleMount(h=state.hero){
 }
 function act(kind,method="key",target=null,repeat=false,h=null){
   if(mode!=="play"||!h&&roomDialog.open)return;
-  if(!h&&coop?.role==="guest"&&state.partner){sendCoopAction(kind,target);return;}
+  if(!h&&coop?.role==="guest"&&state.partners?.length){sendCoopAction(kind,target);return;}
   h=h||state.hero;
   if(h.hp<=0)return;
-  const w=h.coopPartner?state.pinkWolf:state.wolf;
+  const w=wolfOf(h);
   if(kind==="mount"){toggleMount(h);return;}
   if(kind==="wolfEnergy"){commandWolfEnergy(h);return;}
   if(kind==="wolf"){
@@ -3100,7 +3120,7 @@ function landBlade(h){
 }
 function castSpecial(h,method,target){
   // Each ninja has its own special-attack quota; the guest says which power it picked.
-  const pool=h.coopPartner&&state.partnerUses?state.partnerUses:state.uses;
+  const pool=h.coopPartner&&h.uses?h.uses:state.uses;
   const slot=h.coopPartner?clamp(h.pendingSlot|0,0,pool.length-1):state.power,p=powers[slot];
   if(!p||slot>=pool.length)return;
   if(pool[slot]<=0){if(!h.coopPartner)note("המכסה של "+p.name+" נגמרה בשלב הזה");return;}
@@ -3456,10 +3476,8 @@ function updateEnemy(e,h,w,dt){
   if(e.hp<=0){e.fade=Math.max(0,e.fade-dt*(e.boss?.9:e.slowDeath?1.15:2.1));e.moving=false;return;}
   if(e.charging>0){updateCharge(e,h,w,dt);return;}
   e.wait=Math.max(0,e.wait-dt);
-  const other=state.partner;
-  if(other?.hp>0&&(h.hp<=0||length(e,other)<length(e,h)))h=other;
-  const pink=state.pinkWolf;
-  if(pink?.hp>0&&pink.engaged&&(!w.engaged||w.hp<=0||length(e,pink)<length(e,w)))w=pink;
+  for(const other of state.partners||[])if(other.hp>0&&(h.hp<=0||length(e,other)<length(e,h)))h=other;
+  for(const pink of state.partnerWolves||[])if(pink.hp>0&&pink.engaged&&(!w.engaged||w.hp<=0||length(e,pink)<length(e,w)))w=pink;
   const dh=length(e,h),dw=w.hp>0&&w.engaged?length(e,w)+13:Infinity;
   const target=dw<dh?w:h;
   const d=length(e,target);
@@ -3564,10 +3582,9 @@ function update(dt){
   updateHero(h,dt);
   if(state.hitStop>0)return;
   updateWolf(w,h,targets,dt);
-  if(state.partner){
-    updateCoopPlayer(state.partner,dt);
-    updateWolf(state.pinkWolf,state.partner,targets,dt);
-    reviveCoop(dt);
+  for(const [k,p] of (state.partners||[]).entries()){
+    updateCoopPlayer(p,dt);
+    updateWolf(state.partnerWolves[k],p,targets,dt);
   }
   if(state.level.pressure)state.engagedCount=state.enemies.filter(e=>e.active&&e.hp>0).length;
   for(const e of targets)updateEnemy(e,h,w,dt);
@@ -3577,7 +3594,7 @@ function update(dt){
   state.shake=Math.max(0,state.shake-dt*33);
   state.comboTimer=decay(state.comboTimer||0,dt);state.comboPop=decay(state.comboPop||0,dt);
   if(state.notice>0){state.notice-=dt;if(state.notice<=0)$("notice").textContent="";}
-  if(h.hp<=0&&!(state.partner?.hp>0)){finish(false);return;}
+  if(allHeroes().every(x=>x.hp<=0)){finish(false);return;}
   for(const z of state.hazards){
     z.t-=dt;
     if(z.t<=0&&!z.done){
@@ -3595,7 +3612,7 @@ function update(dt){
       state.activeBoss=true;
       if(state.level.late){
         h.hp=h.max;h.ki=100;h.inv=1;
-        if(state.partner){const q=state.partner;q.hp=q.max;q.ki=100;q.inv=1;const pw=state.pinkWolf;if(pw.hp<=0)Object.assign(pw,along(q,q.dir+Math.PI,36));pw.hp=pw.max;if(state.partnerUses)state.partnerUses=powers.map(p=>p.limit).slice(0,state.partnerUses.length);}
+        for(const q of state.partners||[]){q.hp=q.max;q.ki=100;q.inv=1;const pw=wolfOf(q);if(pw.hp<=0)Object.assign(pw,along(q,q.dir+Math.PI,36));pw.hp=pw.max;if(q.uses)q.uses=powers.map(p=>p.limit).slice(0,q.uses.length);}
         const wasDown=w.hp<=0;
         if(!h.mounted)w.hp=w.max;
         if(w.coastal){w.energyWait=0;w.energyCharge=0;}
@@ -3614,23 +3631,25 @@ function reviveCoop(dt){
 }
 function reviveWithPotion(p,down,helper){
   down.hp=Math.round(down.max*.5);down.inv=2.2;down.flash=0;down.vx=down.vy=0;
-  const w=down===state.partner?state.pinkWolf:state.wolf;
+  const w=wolfOf(down);
   if(w.hp<=0){w.hp=Math.round(w.max*.5);Object.assign(w,along(down,down.dir+Math.PI,36));w.engaged=false;w.target=null;}
   effect("burst",down,"#eaffc2",.6,{size:52,seed:2});effect("burst",p,"#b9ffe4",.46,{size:44,seed:3});sound("potion");
-  note((down.coopPartner?"נינג׳ת הגאות":"הנינג׳ה")+" חזר/ה לחיים בזכות השיקוי!",1.8);
+  note((down.slot===2?"הנינג׳ה הלבן":down.coopPartner?"נינג׳ת הגאות":"הנינג׳ה")+" חזר/ה לחיים בזכות השיקוי!",1.8);
 }
 function pickupPotion(p){
-  if(state.partner){
-    // A living ninja who picks up a potion while the friend is down brings the friend back.
-    const a=state.hero,b=state.partner;
-    for(const [helper,down] of [[a,b],[b,a]]){
-      if(helper.hp>0&&down.hp<=0&&length(helper,p)<=33){reviveWithPotion(p,down,helper);return false;}
+  const team=allHeroes();
+  if(team.length>1){
+    // A living ninja who picks up a potion while a friend is down brings the nearest fallen friend back.
+    const helper=team.filter(x=>x.hp>0&&length(x,p)<=33).sort((a,b)=>length(a,p)-length(b,p))[0];
+    const downs=team.filter(x=>x.hp<=0&&!x.gone);
+    if(helper&&downs.length){
+      const down=downs.sort((a,b)=>length(a,helper)-length(b,helper))[0];
+      reviveWithPotion(p,down,helper);return false;
     }
   }
-  if(state.partner?.hp>0&&(state.hero.hp<=0||length(state.partner,p)<length(state.hero,p))){
-    if(!healPotion(p,state.partner,state.pinkWolf))return false;
-  }
-  return state.hero.hp>0?healPotion(p,state.hero,state.wolf):true;
+  const alive=team.filter(x=>x.hp>0).sort((a,b)=>length(a,p)-length(b,p));
+  for(const h of alive)if(!healPotion(p,h,wolfOf(h)))return false;
+  return true;
 }
 function healPotion(p,h,w){
   if(length(h,p)>33||(h.hp===h.max&&w.hp===w.max))return true;
@@ -3879,9 +3898,40 @@ function openPeer(id){
   });
 }
 function sendRoom(room,message){
+  if(room?.role==="host"){for(const link of room.links||[])sendLink(link,message);return;}
   if(room?.conn?.open)try{room.conn.send(message);}catch{}
 }
+function sendLink(link,message){
+  if(link?.conn?.open)try{link.conn.send(message);}catch{}
+}
+function makeLink(conn){
+  return {conn,slot:0,remote:null,until:0,ack:0,lastInputNo:0,echo:null,peerAt:performance.now(),peer:true};
+}
+function wireGuest(room,conn){
+  // Host side: one link per guest (up to two guests = three players).
+  const link=makeLink(conn);
+  conn.on("open",()=>{
+    if(coop!==room)return;
+    if(room.links.length>=2||room.round>0&&mode==="play"){sendLink(link,{t:"full"});setTimeout(()=>conn.close(),300);return;}
+    room.links.push(link);link.slot=room.links.length;
+    room.ready=room.peer=true;roomNotice="";showRoom();
+  });
+  conn.on("data",message=>{if(coop===room)handleRoomMessage(room,message,link);});
+  conn.on("close",()=>{if(coop===room)dropLink(room,link);});
+  conn.on("error",()=>{});
+}
+function dropLink(room,link){
+  const i=room.links.indexOf(link);
+  if(i<0)return;
+  room.links.splice(i,1);
+  const p=state.partners?.[link.slot-1];
+  if(p&&room.round>0){p.hp=0;p.gone=true;note((p.slot===2?"השחקן השלישי":"השחקן השני")+" התנתק",2.4);}
+  if(!room.links.length){leaveRoom(roomMessages.lost,false);return;}
+  if(!(room.round>0&&mode==="play"))room.links.forEach((l,k)=>l.slot=k+1);
+  room.ready=room.links.length>0;showRoom();
+}
 function wireConnection(room,conn){
+  // Guest side: a single link to the host.
   room.conn=conn;
   conn.on("open",()=>{if(coop!==room)return;room.ready=room.peer=true;room.peerAt=performance.now();roomNotice="";showRoom();});
   conn.on("data",message=>{if(coop===room)handleRoomMessage(room,message);});
@@ -3893,7 +3943,7 @@ function showRoom(){
   $("coopForm").hidden=active;
   $("coopSession").hidden=!active;
   $("coopCodeLabel").textContent=coop?.code||"";
-  $("coopRole").textContent=coop?.role==="host"?"אתה הנינג׳ה עם הזאב הלבן":"את הנינג׳ה עם הזאב הוורוד";
+  $("coopRole").textContent=coop?.role==="host"?"אתה הנינג׳ה עם הזאב הלבן":coop?.slot===2?"אתה הנינג׳ה הלבן עם הזאב השחור":"את הנינג׳ה עם הזאב הוורוד";
   $("coopLeave").hidden=!active;
   $("coopClose").textContent=mode==="play"?"חזרה למשחק":"סגור";
   $("coopStart").hidden=!active||coop.role!=="host"||mode==="play";
@@ -3901,7 +3951,7 @@ function showRoom(){
   $("coopCreate").disabled=roomBusy;
   $("coopJoin").disabled=roomBusy;
   label("coopStatus",roomNotice||(!active?"":mode==="play"?`שלב ${(coop.stage??0)+1} · משחק משותף`:
-    coop.ready?(coop.role==="host"?"שני השחקנים מחוברים. אפשר להתחיל.":"מחכים שמארח החדר יתחיל את השלב."):"מחכים לשחקן השני."));
+    coop.ready?(coop.role==="host"?`${coop.links.length+1} שחקנים מחוברים. אפשר להתחיל${coop.links.length<2?" או לחכות לשחקן שלישי":""}.`:"מחכים שמארח החדר יתחיל את השלב."):"מחכים לשחקנים נוספים (עד 3)."));
   $("coopLinkState").hidden=mode!=="play"||!active||coop.peer;
 }
 function openRoom(){
@@ -3925,8 +3975,7 @@ async function connectRoom(action,code){
       coop=makeRoomState(room);
       peer.on("connection",conn=>{
         if(coop?.peerObj!==peer)return;
-        if(coop.conn?.open){conn.on("open",()=>conn.close());return;}   // room already has a guest
-        wireConnection(coop,conn);
+        wireGuest(coop,conn);
       });
       peer.on("disconnected",()=>{try{peer.reconnect();}catch{}});
     }else{
@@ -3947,7 +3996,7 @@ async function connectRoom(action,code){
   }finally{roomBusy=false;showRoom();}
 }
 function makeRoomState(base){
-  return {...base,round:0,ready:false,peer:false,events:[],sequence:0,ack:0,remote:null,until:0,errorCount:0,hasFrame:false,peerAt:performance.now()};
+  return {...base,round:0,ready:false,peer:false,events:[],sequence:0,ack:0,remote:null,until:0,errorCount:0,hasFrame:false,peerAt:performance.now(),links:[],players:2,slot:1};
 }
 function leaveRoom(message="",inform=true){
   const room=coop;
@@ -3955,7 +4004,7 @@ function leaveRoom(message="",inform=true){
   coop=null;roomNotice=message;
   clearInterval(room.timer);
   if(inform)sendRoom(room,{t:"bye"});
-  setTimeout(()=>{try{room.conn?.close();room.peerObj?.destroy();}catch{}},150);
+  setTimeout(()=>{try{room.conn?.close();for(const l of room.links||[])l.conn.close();room.peerObj?.destroy();}catch{}},150);
   selectedStage=unlocked;
   makeLevel(selectedStage);
   showMenu();
@@ -3968,6 +4017,7 @@ function roomCommand(room,action){
 function resetCoopRound(room,round){
   room.round=round;room.frameNo=0;room.lastFrameNo=0;room.inputNo=0;room.lastInputNo=0;room.ack=room.sequence=0;room.events.length=0;
   room.remote=null;room.hasFrame=false;room.until=0;room.peerAt=performance.now();
+  for(const l of room.links||[]){l.remote=null;l.until=0;l.ack=0;l.lastInputNo=0;l.peerAt=performance.now();}
 }
 function beginCoop(stage=0,retry=false){
   stage=clamp(stage|0,0,levels.length-1);
@@ -3981,7 +4031,7 @@ function beginCoop(stage=0,retry=false){
 function rebuildTeam(){
   const h=state.hero;
   state.playerTeam=h.mounted?[h]:[h,state.wolf];
-  if(state.partner){state.playerTeam.push(state.partner);if(!state.partner.mounted)state.playerTeam.push(state.pinkWolf);}
+  for(const [k,p] of (state.partners||[]).entries()){state.playerTeam.push(p);if(!p.mounted)state.playerTeam.push(state.partnerWolves[k]);}
 }
 function startRoom(stage=null,retry=false){
   const room=coop;
@@ -3989,7 +4039,9 @@ function startRoom(stage=null,retry=false){
   if(stage==null)stage=mode==="menu"?selectedStage:(room.stage??0);
   const round=room.round+1;
   resetCoopRound(room,round);
-  sendRoom(room,{t:"start",round,stage,retry:!!retry});
+  room.links.forEach((l,k)=>l.slot=k+1);
+  room.players=room.links.length+1;
+  for(const l of room.links)sendLink(l,{t:"start",round,stage,retry:!!retry,players:room.players,slot:l.slot});
   beginCoop(stage,retry);
   showRoom();
 }
@@ -4013,11 +4065,11 @@ function netList(list,fields,max){
   return list.slice(0,max).map(actor=>netFields(actor,fields));
 }
 function makeCoopFrame(room){
-  for(const h of [state.hero,state.partner])if(h)h.rushSlot=h.rushArt?powers.indexOf(h.rushArt):-1;
+  for(const h of allHeroes())h.rushSlot=h.rushArt?powers.indexOf(h.rushArt):-1;
   return [
-    mode,state.objectiveCount,state.activeBoss,room.ack,
-    netFields(state.hero,heroFields),netFields(state.partner,heroFields),
-    netFields(state.wolf,wolfFields),netFields(state.pinkWolf,wolfFields),
+    mode,state.objectiveCount,state.activeBoss,0,
+    netFields(state.hero,heroFields),state.partners.map(p=>netFields(p,heroFields)),
+    netFields(state.wolf,wolfFields),state.partnerWolves.map(w=>netFields(w,wolfFields)),
     netList(state.fighters,foeFields,20),netList(state.potions,positionFields,35),
     netList(state.effects.filter(e=>e.kind!=="dust"),effectFields,26),
     netList(state.shots,shotFields,28),netList(state.hazards,hazardFields,22),
@@ -4046,15 +4098,20 @@ function readCoopFrame(frame,room){
   state.objectiveCount=frame[1];state.activeBoss=frame[2]; 
   room.events=room.events.filter(item=>item[0]>frame[3]);
   copyNet(state.hero,frame[4],heroFields,room.hasFrame);
-  for(const h of [state.hero,state.partner])if(h)h.rushArt=h.rushSlot>=0?powers[h.rushSlot]||null:null;
-  // Own ninja: keep local motion; snap only if the host disagrees a lot (e.g. after a knockback or revive).
-  const own=state.partner, hostX=frame[5]?.[0], hostY=frame[5]?.[1];
-  // During a special attack the host moves the guest's ninja, so follow the host then.
-  const hostRush=(frame[5]?.[heroFields.indexOf("powerRush")]||0)>0||(frame[5]?.[heroFields.indexOf("special")]||0)>0;
-  const trusted=room.hasFrame&&own.hp>0&&!hostRush&&Number.isFinite(hostX)&&Math.hypot(hostX-own.x,hostY-own.y)<420;
-  copyNet(own,frame[5],heroFields,false,trusted?ownMotion:null);
+  const own=localHero();
+  for(const [k,p] of state.partners.entries()){
+    const net=frame[5]?.[k];
+    if(p!==own){copyNet(p,net,heroFields,room.hasFrame);continue;}
+    // Own ninja: keep local motion; snap only if the host disagrees a lot (e.g. after a knockback or revive).
+    const hostX=net?.[0], hostY=net?.[1];
+    // During a special attack the host moves the guest's ninja, so follow the host then.
+    const hostRush=(net?.[heroFields.indexOf("powerRush")]||0)>0||(net?.[heroFields.indexOf("special")]||0)>0;
+    const trusted=room.hasFrame&&own.hp>0&&!hostRush&&Number.isFinite(hostX)&&Math.hypot(hostX-own.x,hostY-own.y)<420;
+    copyNet(own,net,heroFields,false,trusted?ownMotion:null);
+  }
+  for(const h of allHeroes())h.rushArt=h.rushSlot>=0?powers[h.rushSlot]||null:null;
   copyNet(state.wolf,frame[6],wolfFields,room.hasFrame);
-  copyNet(state.pinkWolf,frame[7],wolfFields,room.hasFrame);
+  for(const [k,w] of state.partnerWolves.entries())copyNet(w,frame[7]?.[k],wolfFields,room.hasFrame);
   for(let i=0;i<state.fighters.length;i++)copyNet(state.fighters[i],frame[8]?.[i],foeFields,room.hasFrame);
   state.potions=readNetList(frame[9],positionFields,35);
   state.effects=readNetList(frame[10],effectFields,26);
@@ -4064,7 +4121,7 @@ function readCoopFrame(frame,room){
   const now=performance.now();
   if(room.lastFrameAt){const gap=clamp(now-room.lastFrameAt,40,900);room.frameGap=room.frameGap?room.frameGap*.8+gap*.2:gap;}
   room.lastFrameAt=now;
-  for(const actor of [state.hero,state.wolf,state.pinkWolf,...state.fighters])startTween(actor);
+  for(const actor of [state.hero,state.wolf,...state.partnerWolves,...state.partners.filter(p=>p!==own),...state.fighters])startTween(actor);
   if(!room.hasFrame)camera(true);
   room.hasFrame=true;
   if(mode==="play"&&(frame[0]==="won"||frame[0]==="lost"))finish(frame[0]==="won");
@@ -4124,8 +4181,8 @@ function predictPartner(h,dt){
 }
 function predictAction(kind){
   // Start the guest's own swing/dash animation right away; the host still decides the damage.
-  const h=state.partner;
-  if(!h||h.hp<=0)return;
+  const h=localHero();
+  if(!h?.coopPartner||h.hp<=0)return;
   if(kind==="dash"&&!h.dash&&!h.blade&&!(h.localDashWait>0)){
     h.localDashWait=ninja.dashCooldown;
     const s=axis(h);
@@ -4135,7 +4192,8 @@ function predictAction(kind){
 }
 function followCoopFrame(dt){
   const gap=(coop?.frameGap||300)/1000;
-  for(const actor of [state.hero,state.wolf,state.pinkWolf,...state.fighters]){
+  const own=localHero();
+  for(const actor of [state.hero,state.wolf,...state.partnerWolves,...state.partners.filter(p=>p!==own),...state.fighters]){
     if(!actor||actor.net_x==null||actor.tw==null)continue;
     actor.tw=Math.min(1.7,actor.tw+dt/gap);
     const t=Math.min(actor.tw,1), over=Math.max(0,actor.tw-1)*.85;
@@ -4146,7 +4204,7 @@ function followCoopFrame(dt){
     actor.y=actor.fromY+(gy-actor.fromY)*t+(still?0:(actor.velY||0)*over);
     if(actor.net_step!=null&&actor.fromStep!=null)actor.step=actor.fromStep+(actor.net_step-actor.fromStep)*t;
   }
-  if(state.partner)predictPartner(state.partner,dt);
+  if(own?.coopPartner)predictPartner(own,dt);
   for(const shot of state.shots){
     shot.x+=Math.cos(shot.dir)*shot.speed*dt;
     shot.y+=Math.sin(shot.dir)*shot.speed*dt/ASPECT;
@@ -4162,17 +4220,17 @@ function sendCoopAction(kind,target){
   if(coop.events.length>24)coop.events.shift();
   if(kind==="blade"||kind==="orb"||kind==="wolf")sound(kind);
 }
-function remoteInput(){
-  return coop?.remote&&performance.now()<coop.until?coop.remote:null;
-}
+function linkOf(h){return coop?.links?.find(l=>l.slot===h.slot)||null;}
 function updateCoopPlayer(h,dt){
-  const remote=remoteInput();
+  if(h.gone)return;
+  const link=linkOf(h);
+  const remote=link?.remote&&performance.now()<link.until?link.remote:null;
   for(const event of remote?.events||[]){
     if(!Array.isArray(event))continue;
     const [id,kind,x,y,slot]=event;
     if(kind==="special")h.pendingSlot=Number.isSafeInteger(slot)?slot:0;
-    if(!Number.isSafeInteger(id)||id<=coop.ack||!coopActions.includes(kind))continue;
-    coop.ack=id;
+    if(!Number.isSafeInteger(id)||id<=link.ack||!coopActions.includes(kind))continue;
+    link.ack=id;
     const target=Number.isFinite(x)&&Number.isFinite(y)?{x:clamp(x,0,W),y:clamp(y,0,H)}:null;
     act(kind,remote.touch?"touch":"key",target,false,h);
   }
@@ -4192,38 +4250,46 @@ function roomInput(){
   const stick=axis();
   const canAct=mode==="play"&&!roomDialog.open;
   const repeat=coopRepeat.filter((kind,i)=>keys.has(repeatKeys[i])||[...held.values()].includes(kind));
-  const p=state.partner;
+  const p=localHero();
   return {x:canAct?stick.x:0,y:canAct?stick.y:0,touch:isTouch.matches,
     events:canAct?coop.events:[],repeat:canAct?repeat:[],
     n:(coop.inputNo=(coop.inputNo||0)+1),
     pos:p&&p.hp>0?[Math.round(p.x*10)/10,Math.round(p.y*10)/10,Math.round(p.dir*1000)/1000]:null};
 }
-function applyRemoteInput(room,input){
+function applyRemoteInput(link,input){
   if(!input||typeof input!=="object")return;
-  if(Number.isSafeInteger(input.n)){if(input.n<=(room.lastInputNo||0))return;room.lastInputNo=input.n;}
-  room.remote={
+  if(Number.isSafeInteger(input.n)){if(input.n<=(link.lastInputNo||0))return;link.lastInputNo=input.n;}
+  link.remote={
     x:clamp(Number(input.x)||0,-1,1),y:clamp(Number(input.y)||0,-1,1),touch:input.touch===true,
     events:Array.isArray(input.events)?input.events.slice(-24):[],
     repeat:Array.isArray(input.repeat)?input.repeat.slice(0,3):[],
     pos:Array.isArray(input.pos)&&input.pos.length===3&&input.pos.every(Number.isFinite)?
       [clamp(input.pos[0],LEFT,RIGHT),clamp(input.pos[1],TOP,BOTTOM),input.pos[2]]:null
   };
-  room.echo=input.ts;
-  room.until=performance.now()+700;
+  link.echo=input.ts;
+  link.until=performance.now()+700;
 }
-function handleRoomMessage(room,m){
+function handleRoomMessage(room,m,link=null){
   if(!m||typeof m!=="object")return;
   room.peerAt=performance.now();room.peer=true;
-  if(m.t==="bye"){leaveRoom(roomMessages.closed,false);return;}
   if(room.role==="host"){
-    if(m.t==="i"&&m.round===room.round&&room.round>0)applyRemoteInput(room,m.input);
+    if(!link)return;
+    link.peerAt=performance.now();
+    if(m.t==="bye"){link.conn.close();dropLink(room,link);return;}
+    if(m.t==="i"&&m.round===room.round&&room.round>0)applyRemoteInput(link,m.input);
     return;
   }
   // guest
-  if(m.t==="start"&&Number.isSafeInteger(m.round)){resetCoopRound(room,m.round);beginCoop(Number(m.stage)||0,m.retry===true);showRoom();return;}
+  if(m.t==="bye"){leaveRoom(roomMessages.closed,false);return;}
+  if(m.t==="full"){leaveRoom("החדר מלא (עד 3 שחקנים) או שהמשחק כבר התחיל.",false);return;}
+  if(m.t==="start"&&Number.isSafeInteger(m.round)){
+    room.players=clamp(Number(m.players)||2,2,3);room.slot=clamp(Number(m.slot)||1,1,2);
+    resetCoopRound(room,m.round);beginCoop(Number(m.stage)||0,m.retry===true);showRoom();return;
+  }
   if(m.t==="end"&&m.round===room.round&&mode==="play"){finish(m.won===true);return;}
   if(m.t==="f"&&m.round===room.round&&room.round>0){
     if(Number.isFinite(m.echo)){const rtt=performance.now()-m.echo;if(rtt>=0&&rtt<3000)room.rtt=room.rtt?room.rtt*.85+rtt*.15:rtt;}
+    if(Array.isArray(m.frame))m.frame[3]=m.ack??0;
     readCoopFrame(m.frame,room);
   }
 }
@@ -4235,13 +4301,20 @@ function startRoomLoop(room){
     tick++;
     const playing=room.round>0&&mode==="play";
     if(playing){
-      if(room.role==="host")sendRoom(room,{t:"f",round:room.round,frame:makeCoopFrame(room),echo:room.echo});
+      if(room.role==="host"){
+        const frame=makeCoopFrame(room);
+        for(const l of room.links)sendLink(l,{t:"f",round:room.round,frame,ack:l.ack,echo:l.echo});
+      }
       else sendRoom(room,{t:"i",round:room.round,input:{...roomInput(),ts:performance.now()}});
     }else if(tick%8===0)sendRoom(room,{t:"hb"});
+    if(room.role==="host"){
+      for(const l of [...room.links])if(performance.now()-l.peerAt>20000){l.conn.close();dropLink(room,l);}
+      if(coop!==room)return;
+    }
     const quiet=performance.now()-room.peerAt;
     const linked=quiet<2500;
     if(linked!==room.peer){room.peer=linked;showRoom();}
-    if(room.conn&&quiet>20000){leaveRoom(roomMessages.lost);}
+    if(room.role==="guest"&&room.conn&&quiet>20000){leaveRoom(roomMessages.lost);}
   },33);
 }
 
