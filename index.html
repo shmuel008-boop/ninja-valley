@@ -3922,6 +3922,8 @@ let coop=null, roomBusy=false, roomNotice="";
 // ===== Direct device-to-device link (WebRTC through PeerJS) =====
 // The free PeerJS server only introduces the two devices; game data then flows directly between them.
 const peerPrefix="ninja-valley-room-";
+// Every device in a room must run the same version; bump this on every upload.
+const GAME_VERSION="v26";
 const alphabetCode="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function newRoomCode(){return [...crypto.getRandomValues(new Uint8Array(6))].map(n=>alphabetCode[n&31]).join("");}
 function openPeer(id){
@@ -3953,10 +3955,18 @@ function wireGuest(room,conn){
     if(room.links.length>=2||room.round>0&&mode==="play"){sendLink(link,{t:"full"});setTimeout(()=>conn.close(),300);return;}
     room.links.push(link);link.slot=room.links.length;link.look=freeLook(room,link);
     room.ready=room.peer=true;roomNotice="";sendLobby(room);showRoom();
+    setTimeout(()=>{if(coop===room&&room.links.includes(link)&&!link.version)rejectOld(room,link);},4000);
   });
   conn.on("data",message=>{if(coop===room)handleRoomMessage(room,message,link);});
   conn.on("close",()=>{if(coop===room)dropLink(room,link);});
   conn.on("error",()=>{});
+}
+function rejectOld(room,link){
+  // A device running an older copy of the game would not understand our updates: send it away.
+  sendLink(link,{t:"old",v:GAME_VERSION});sendLink(link,{t:"bye"});
+  setTimeout(()=>{try{link.conn.close();}catch{}},400);
+  dropLink(room,link);
+  roomNotice="שחקן עם גרסה ישנה של המשחק נדחה – צריך לרענן אצלו את הדף ולהצטרף שוב.";showRoom();
 }
 function dropLink(room,link){
   const i=room.links.indexOf(link);
@@ -3971,7 +3981,9 @@ function dropLink(room,link){
 function wireConnection(room,conn){
   // Guest side: a single link to the host.
   room.conn=conn;
-  conn.on("open",()=>{if(coop!==room)return;room.ready=room.peer=true;room.peerAt=performance.now();roomNotice="";showRoom();});
+  const hello=()=>{try{conn.send({t:"hello",v:GAME_VERSION});}catch{}};
+  conn.on("open",()=>{if(coop!==room)return;hello();room.ready=room.peer=true;room.peerAt=performance.now();roomNotice="";showRoom();});
+  if(conn.open)hello();
   conn.on("data",message=>{if(coop===room)handleRoomMessage(room,message);});
   conn.on("close",()=>{if(coop===room)leaveRoom(roomMessages.lost,false);});
   conn.on("error",()=>{});
@@ -4000,7 +4012,8 @@ function showRoom(){
   $("coopJoin").disabled=roomBusy;
   label("coopStatus",roomNotice||(!active?"":mode==="play"?`שלב ${(coop.stage??0)+1} · משחק משותף`:
     coop.ready?(coop.role==="host"?`${coop.links.length+1} שחקנים מחוברים. אפשר להתחיל${coop.links.length<2?" או לחכות לשחקן שלישי":""}.`:"מחכים שמארח החדר יתחיל את השלב."):"מחכים לשחקנים נוספים (עד 3)."));
-  $("coopLinkState").hidden=mode!=="play"||!active||coop.peer;
+  const stale=active&&coop.role==="guest"&&mode==="play"&&coop.lastFrameAt&&performance.now()-coop.lastFrameAt>1500;
+  $("coopLinkState").hidden=mode!=="play"||!active||(coop.peer&&!stale);
 }
 function freeLook(room,except=null){
   const used=[room.look,...room.links.filter(l=>l!==except).map(l=>l.look)];
@@ -4008,7 +4021,7 @@ function freeLook(room,except=null){
 }
 function sendLobby(room){
   // Tell every guest which characters are taken and which one is theirs.
-  for(const l of room.links)sendLink(l,{t:"lobby",mine:l.look,taken:[room.look,...room.links.filter(x=>x!==l).map(x=>x.look)]});
+  for(const l of room.links)sendLink(l,{t:"lobby",v:GAME_VERSION,mine:l.look,taken:[room.look,...room.links.filter(x=>x!==l).map(x=>x.look)]});
 }
 function pickLook(look){
   const room=coop;
@@ -4022,7 +4035,23 @@ function pickLook(look){
   }
 }
 for(const b of document.querySelectorAll("#coopPicks .pick"))b.addEventListener("click",()=>pickLook(Number(b.dataset.look)));
+async function checkForUpdate(){
+  // GitHub Pages may keep serving an old copy for a while: if the site has a newer version, offer a refresh.
+  try{
+    const text=await fetch("index.html?u="+Date.now(),{cache:"no-store"}).then(r=>r.text());
+    const found=text.match(/GAME_VERSION="([^"]+)"/)?.[1];
+    if(found&&found!==GAME_VERSION&&!document.getElementById("updateBar")){
+      const bar=document.createElement("button");
+      bar.id="updateBar";bar.type="button";bar.textContent="יש גרסה חדשה של המשחק – לחצו כאן לרענון";
+      bar.style.cssText="position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99;padding:12px 18px;border-radius:12px;border:0;background:#ffd36b;color:#2b2110;font:700 16px system-ui;box-shadow:0 6px 20px #0006;cursor:pointer";
+      bar.addEventListener("click",()=>location.reload());
+      document.body.appendChild(bar);
+    }
+  }catch{}
+}
+checkForUpdate();
 function openRoom(){
+  checkForUpdate();
   clearInput();
   showRoom();
   if(!roomDialog.open)roomDialog.showModal();
@@ -4127,7 +4156,7 @@ const ownMotion=new Set(["x","y","dir","step","moving","runSpeed","face","faceSi
 function netFields(actor,fields){
   return fields.map(key=>{
     const value=actor[key];
-    return typeof value==="number"?Math.round(value*1000)/1000:value;
+    return typeof value==="number"?Math.round(value*100)/100:value;
   });
 }
 function netList(list,fields,max){
@@ -4344,6 +4373,8 @@ function handleRoomMessage(room,m,link=null){
   if(room.role==="host"){
     if(!link)return;
     link.peerAt=performance.now();
+    if(m.t==="hello"){if(m.v===GAME_VERSION)link.version=m.v;else rejectOld(room,link);return;}
+    if(m.t==="err"){note("תקלה אצל שחקן: "+String(m.msg).slice(0,60),3);return;}
     if(m.t==="bye"){link.conn.close();dropLink(room,link);return;}
     if(m.t==="i"&&m.round===room.round&&room.round>0)applyRemoteInput(link,m.input);
     if(m.t==="pick"&&mode!=="play"){
@@ -4355,7 +4386,9 @@ function handleRoomMessage(room,m,link=null){
     return;
   }
   // guest
-  if(m.t==="bye"){leaveRoom(roomMessages.closed,false);return;}
+  if(m.t==="old"){room.oldVersion=true;leaveRoom("למארח יש גרסה אחרת של המשחק. רעננו את הדף בכל המכשירים והצטרפו שוב.",false);return;}
+  if(m.t==="bye"){if(!room.oldVersion)leaveRoom(roomMessages.closed,false);return;}
+  if(m.t==="lobby"&&m.v!==GAME_VERSION){room.oldVersion=true;leaveRoom("למארח יש גרסה אחרת של המשחק. רעננו את הדף בכל המכשירים והצטרפו שוב.");return;}
   if(m.t==="lobby"){room.myLook=Number.isInteger(m.mine)?m.mine:null;room.taken=Array.isArray(m.taken)?m.taken.filter(Number.isInteger):[];showRoom();return;}
   if(m.t==="full"){leaveRoom("החדר מלא (עד 3 שחקנים) או שהמשחק כבר התחיל.",false);return;}
   if(m.t==="start"&&Number.isSafeInteger(m.round)){
@@ -4367,7 +4400,11 @@ function handleRoomMessage(room,m,link=null){
   if(m.t==="f"&&m.round===room.round&&room.round>0){
     if(Number.isFinite(m.echo)){const rtt=performance.now()-m.echo;if(rtt>=0&&rtt<3000)room.rtt=room.rtt?room.rtt*.85+rtt*.15:rtt;}
     if(Array.isArray(m.frame))m.frame[3]=m.ack??0;
-    readCoopFrame(m.frame,room);
+    try{readCoopFrame(m.frame,room);room.frameErrors=0;}
+    catch(error){
+      // Never let one bad frame freeze the game; report the first error to the host.
+      if(!room.frameErrors++)sendRoom(room,{t:"err",msg:String(error?.message||error)});
+    }
   }
 }
 function startRoomLoop(room){
@@ -4380,7 +4417,12 @@ function startRoomLoop(room){
     if(playing){
       if(room.role==="host"){
         const frame=makeCoopFrame(room);
-        for(const l of room.links)sendLink(l,{t:"f",round:room.round,frame,ack:l.ack,echo:l.echo});
+        for(const l of room.links){
+          // If this device has not taken the last frames yet, skip one: old frames are useless and only add lag.
+          const queued=l.conn?.dataChannel?.bufferedAmount||0;
+          if(queued>48000){l.skipped=(l.skipped||0)+1;continue;}
+          sendLink(l,{t:"f",round:room.round,frame,ack:l.ack,echo:l.echo});
+        }
       }
       else sendRoom(room,{t:"i",round:room.round,input:{...roomInput(),ts:performance.now()}});
     }else if(tick%8===0)sendRoom(room,{t:"hb"});
@@ -4388,6 +4430,7 @@ function startRoomLoop(room){
       for(const l of [...room.links])if(performance.now()-l.peerAt>20000){l.conn.close();dropLink(room,l);}
       if(coop!==room)return;
     }
+    if(room.role==="guest"&&mode==="play"&&room.lastFrameAt&&tick%15===0)showRoom();
     const quiet=performance.now()-room.peerAt;
     const linked=quiet<2500;
     if(linked!==room.peer){room.peer=linked;showRoom();}
