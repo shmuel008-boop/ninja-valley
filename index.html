@@ -228,14 +228,14 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
 <dialog id="coopDialog" class="settings-dialog" aria-labelledby="coopTitle">
   <h2 id="coopTitle">שחקו יחד</h2>
   <form id="coopForm">
-    <p>שני שחקנים בשני מכשירים. פתח חדר או הצטרף עם קוד.</p>
-    <button id="coopCreate" class="primary" type="button">פתח חדר</button>
-    <label for="coopCode">קוד החדר</label>
-    <input id="coopCode" dir="ltr" maxlength="6" autocomplete="off" autocapitalize="characters" required>
-    <div class="menu-buttons"><button class="secondary" id="coopJoin" type="submit">הצטרף לחדר</button></div>
+    <p>עד 3 שחקנים במכשירים שונים. מכשיר אחד מארח, והשאר מצטרפים אליו בלחיצה אחת.</p>
+    <div class="menu-buttons">
+      <button id="coopCreate" class="primary" type="button">אני המארח – פתח משחק</button>
+      <button class="secondary" id="coopJoin" type="submit">הצטרף למשחק</button>
+    </div>
   </form>
   <section id="coopSession" hidden>
-    <p>קוד החדר <strong id="coopCodeLabel"></strong></p>
+    <p hidden>קוד החדר <strong id="coopCodeLabel"></strong></p>
     <p id="coopRole"></p>
     <div id="coopPicks" class="coop-picks" role="group" aria-label="בחירת דמות">
       <button type="button" class="pick" data-look="0"><i class="face" style="background-image:url(chars-ninja-front.webp);background-size:500%"></i><span>הנינג׳ה<br><small>זאב לבן</small></span></button>
@@ -3907,11 +3907,11 @@ $("musicToggle").addEventListener("click",()=>{
 updateMusicButton();
 const roomDialog=$("coopDialog");
 const roomMessages={
-  unavailable:"החדר מלא, נסגר או שהקוד שגוי.",
-  code:"הקלד את קוד החדר בן שש התוויות.",
   waiting:"ממתינים לחיבור של השחקן השני.",
-  closed:"החדר נסגר. אפשר לפתוח חדר חדש.",
+  closed:"המשחק המשותף נסגר. אפשר לפתוח אותו מחדש.",
   busy:"החיבור לא זמין כרגע. נסה שוב.",
+  unavailable:"עדיין אין מארח. במכשיר המארח לחצו \"אני המארח – פתח משחק\", ואז נסו שוב.",
+  hosted:"כבר יש מארח פתוח. כדי לשחק איתו לחצו \"הצטרף למשחק\".",
   nolib:"רכיב החיבור לא נטען. בדוק חיבור לאינטרנט ורענן את הדף.",
   lost:"החיבור לשחקן השני אבד. אפשר לפתוח חדר חדש."
 };
@@ -3923,7 +3923,9 @@ let coop=null, roomBusy=false, roomNotice="";
 // The free PeerJS server only introduces the two devices; game data then flows directly between them.
 const peerPrefix="ninja-valley-room-";
 // Every device in a room must run the same version; bump this on every upload.
-const GAME_VERSION="v27";
+const GAME_VERSION="v28";
+// One fixed home room: the host opens it and everyone else joins it with one tap, no code needed.
+const HOME_ROOM="SHMUEL-HOME";
 const alphabetCode="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function newRoomCode(){return [...crypto.getRandomValues(new Uint8Array(6))].map(n=>alphabetCode[n&31]).join("");}
 function openPeer(id){
@@ -4058,15 +4060,21 @@ function openRoom(){
 }
 async function connectRoom(action,code){
   if(roomBusy||coop)return;
-  if(action==="join"&&!/^[A-HJ-NP-Z2-9]{6}$/.test(code||"")){roomNotice=roomMessages.code;showRoom();return;}
+  code=code||HOME_ROOM;
   roomBusy=true;roomNotice="מתחבר…";showRoom();
   try{
     let room;
     if(action==="create"){
-      let peer=null,roomCode="";
-      for(let k=0;k<4&&!peer;k++){
-        roomCode=newRoomCode();
-        try{peer=await openPeer(peerPrefix+roomCode);}catch(error){if(error.message!=="taken"||k===3)throw error;}
+      let peer=null,roomCode=HOME_ROOM;
+      // The home room name can stay "taken" for a few seconds after a previous host closed or refreshed.
+      for(let k=0;k<6&&!peer;k++){
+        try{peer=await openPeer(peerPrefix+roomCode);}
+        catch(error){
+          if(error.message!=="taken")throw error;
+          if(k===5)throw new Error("hosted");
+          roomNotice="מחכה שהמשחק הקודם ייסגר…";showRoom();
+          await new Promise(r=>setTimeout(r,2000));
+        }
       }
       room={code:roomCode,role:"host",peerObj:peer};
       coop=makeRoomState(room);
@@ -4074,7 +4082,8 @@ async function connectRoom(action,code){
         if(coop?.peerObj!==peer)return;
         wireGuest(coop,conn);
       });
-      peer.on("disconnected",()=>{try{peer.reconnect();}catch{}});
+      // Reconnect to the introduction server only while this room is still open (not after leaving it).
+      peer.on("disconnected",()=>{if(coop?.peerObj===peer&&!peer.destroyed)try{peer.reconnect();}catch{}});
     }else{
       const peer=await openPeer(null);
       const live=makeRoomState({code,role:"guest",peerObj:peer});
@@ -4101,7 +4110,13 @@ function leaveRoom(message="",inform=true){
   coop=null;roomNotice=message;
   clearInterval(room.timer);
   if(inform)sendRoom(room,{t:"bye"});
-  setTimeout(()=>{try{room.conn?.close();for(const l of room.links||[])l.conn.close();room.peerObj?.destroy();}catch{}},150);
+  setTimeout(()=>{
+    // Close every link, then free the room name on the server (each step on its own so one failure can't block the rest).
+    try{room.conn?.close();}catch{}
+    for(const l of room.links||[])try{l.conn.close();}catch{}
+    try{room.peerObj?.disconnect();}catch{}
+    try{room.peerObj?.destroy();}catch{}
+  },150);
   selectedStage=unlocked;
   makeLevel(selectedStage);
   showMenu();
@@ -4484,7 +4499,7 @@ $("saveForm").addEventListener("submit",e=>{
 $("coopCreate").addEventListener("click",()=>connectRoom("create"));
 $("coopForm").addEventListener("submit",event=>{
   event.preventDefault();
-  connectRoom("join",$("coopCode").value.trim().toUpperCase());
+  connectRoom("join",HOME_ROOM);
 });
 $("coopStart").addEventListener("click",()=>startRoom());
 $("coopLeave").addEventListener("click",()=>leaveRoom());
