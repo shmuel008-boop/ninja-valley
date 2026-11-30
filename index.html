@@ -3923,7 +3923,7 @@ let coop=null, roomBusy=false, roomNotice="";
 // The free PeerJS server only introduces the two devices; game data then flows directly between them.
 const peerPrefix="ninja-valley-room-";
 // Every device in a room must run the same version; bump this on every upload.
-const GAME_VERSION="v26";
+const GAME_VERSION="v27";
 const alphabetCode="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function newRoomCode(){return [...crypto.getRandomValues(new Uint8Array(6))].map(n=>alphabetCode[n&31]).join("");}
 function openPeer(id){
@@ -4168,7 +4168,8 @@ function makeCoopFrame(room){
     mode,state.objectiveCount,state.activeBoss,0,
     netFields(state.hero,heroFields),state.partners.map(p=>netFields(p,heroFields)),
     netFields(state.wolf,wolfFields),state.partnerWolves.map(w=>netFields(w,wolfFields)),
-    netList(state.fighters,foeFields,20),netList(state.potions,positionFields,35),
+    // Every foe that is alive or still fading, tagged with its index (later stages have 40+ foes).
+    state.fighters.map((e,i)=>e.hp>0||e.fade>.02?[i,...netFields(e,foeFields)]:null).filter(Boolean).slice(0,70),netList(state.potions,positionFields,35),
     netList(state.effects.filter(e=>e.kind!=="dust"),effectFields,26),
     netList(state.shots,shotFields,28),netList(state.hazards,hazardFields,22),
     room.frameNo=(room.frameNo||0)+1
@@ -4210,7 +4211,14 @@ function readCoopFrame(frame,room){
   for(const h of allHeroes())h.rushArt=h.rushSlot>=0?powers[h.rushSlot]||null:null;
   copyNet(state.wolf,frame[6],wolfFields,room.hasFrame);
   for(const [k,w] of state.partnerWolves.entries())copyNet(w,frame[7]?.[k],wolfFields,room.hasFrame);
-  for(let i=0;i<state.fighters.length;i++)copyNet(state.fighters[i],frame[8]?.[i],foeFields,room.hasFrame);
+  const seen=new Set();
+  for(const row of Array.isArray(frame[8])?frame[8]:[]){
+    const e=Array.isArray(row)?state.fighters[row[0]]:null;
+    if(!e)continue;
+    seen.add(row[0]);copyNet(e,row.slice(1),foeFields,room.hasFrame);
+  }
+  // Foes the host no longer sends are gone there: remove them here too.
+  for(let i=0;i<state.fighters.length;i++){const e=state.fighters[i];if(!seen.has(i)&&(e.hp>0||e.fade>0)){e.hp=0;e.fade=0;}}
   state.potions=readNetList(frame[9],positionFields,35);
   state.effects=readNetList(frame[10],effectFields,26);
   state.shots=readNetList(frame[11],shotFields,28);
@@ -4289,6 +4297,7 @@ function predictAction(kind){
   }else if(kind==="blade"&&!h.blade&&!h.dash){h.blade=ninja.bladeTime;h.slashApplied=false;}
 }
 function followCoopFrame(dt){
+  for(const e of state.fighters){if(e.white>0)e.white=decay(e.white,dt);if(e.flash>0)e.flash=decay(e.flash,dt);}
   const gap=(coop?.frameGap||300)/1000;
   const own=localHero();
   for(const actor of [state.hero,state.wolf,...state.partnerWolves,...state.partners.filter(p=>p!==own),...state.fighters]){
