@@ -237,7 +237,21 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
   <section id="coopSession" hidden>
     <p>קוד החדר <strong id="coopCodeLabel"></strong></p>
     <p id="coopRole"></p>
+    <div id="coopPicks" class="coop-picks" role="group" aria-label="בחירת דמות">
+      <button type="button" class="pick" data-look="0"><i class="face" style="background-image:url(chars-ninja-front.webp);background-size:500%"></i><span>הנינג׳ה<br><small>זאב לבן</small></span></button>
+      <button type="button" class="pick" data-look="1"><i class="face" style="background-image:url(chars-female.webp)"></i><span>נינג׳ת הגאות<br><small>זאב ורוד</small></span></button>
+      <button type="button" class="pick" data-look="2"><i class="face" style="background-image:url(chars-white.webp)"></i><span>הנינג׳ה הלבן<br><small>זאב שחור</small></span></button>
+    </div>
   </section>
+  <style>
+    .coop-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 4px}
+    .coop-picks .pick{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:12px;border:2px solid #ffffff30;background:#ffffff12;color:inherit;font:inherit;cursor:pointer;min-height:44px}
+    .coop-picks .pick .face{display:block;width:64px;height:64px;background-size:400%;background-position:0 0;background-repeat:no-repeat}
+    .coop-picks .pick small{opacity:.75}
+    .coop-picks .pick.mine{border-color:#ffd36b;background:#ffd36b2a}
+    .coop-picks .pick.taken{opacity:.38;cursor:not-allowed}
+    .coop-picks .pick.taken span::after{content:" · תפוס";font-size:12px}
+  </style>
   <p id="coopStatus" role="status"></p>
   <div class="menu-buttons">
     <button class="primary" id="coopStart" type="button" hidden>התחילו את השלב</button>
@@ -1538,6 +1552,8 @@ function layoutFor(name,m){
   if(bossArt.has(name))return {walk:[0,8],windup:[8,9,10],strike:[11,12],cast:13,hurt:14,down:15,turn,idle:0};
   return {walk:[0,12],windup:[12],strike:[13,14],cast:null,hurt:15,down:15,turn,death,idle:turn??0};
 }
+// Which character an actor shows: 0 = ninja + white wolf, 1 = tide ninja + pink wolf, 2 = white ninja + black wolf.
+function lookOf(o){return o?.look??(o?.coopPartner?o.slot:0);}
 const recolorArt={
   // Third player (white-clad ninja + black wolf). Real sheets with these names replace these automatically.
   "white":{from:"female",hue:0,sat:.1,light:1.32},
@@ -1809,20 +1825,20 @@ class Painter {
     if(kind==="hero"&&o.hp<=0){
       g.rotate(flip?.72:-.72);g.globalAlpha=.57;
     }
-    if(kind==="hero"&&o.coopPartner&&!o.mounted){
+    if(kind==="hero"&&lookOf(o)>0&&!o.mounted){
       shadow(g,.8);
       const back=Math.sin(o.dir)<ninja.backViewThreshold;
       const pose=o.hp<=0||o.flash>.08?7:o.orb>.04?6:o.blade>0?(o.slashApplied?5:4):o.dash>0?3:o.moving?1+(Math.floor(o.step*2/Math.PI)&1):0;
       if(o.orb>.12)glow(g,flip?-17:17,-32,27,"#f5a3e0",.62);
       if(o.moving)g.rotate(Math.sin(o.step)*.047);
-      const who=o.slot===2?"white":"female";
+      const who=lookOf(o)===2?"white":"female";
       drawChar(g,o.coastal&&this.chars[who+"-island"]?this.chars[who+"-island"]:this.chars[who],pose+(back?8:0),76,flip,-Math.abs(step)*1.8);
       g.restore();return;
     }
     if(kind==="hero"&&o.mounted){
       shadow(g,1.5);
       const back=Math.sin(o.dir)<-.15;
-      const pre=o.coopPartner?(o.slot===2?"white-":"female-"):"";
+      const pre=lookOf(o)===2?"white-":lookOf(o)===1?"female-":"";
       const ch=o.coastal?this.chars[pre+(back?"rider-rear":"rider-front")]:this.chars[pre+(back?"ride-rear":"ride-front")];
       let pose=o.moving?Math.floor(o.step*8/TAU)%8:8;
       if(o.dash>0||o.powerRush>0)pose=14;
@@ -2418,8 +2434,9 @@ class Painter {
     for(const [k,p] of (state.partners||[]).entries()){
       const pw=state.partnerWolves[k];
       this.mapMark(p,"#382137",4.5);
-      this.mapMark(p,k?"#ffffff":"#ffc0df",3.3);
-      if(pw.hp>0)this.mapMark(pw,k?"#3a3a44":"#f79dc7",2.4);
+      const lk=lookOf(p);
+      this.mapMark(p,lk===2?"#ffffff":lk===1?"#ffc0df":"#9fe6ff",3.3);
+      if(pw.hp>0)this.mapMark(pw,lk===2?"#3a3a44":lk===1?"#f79dc7":"#f1f1f1",2.4);
     }
     this.mapMark(state.hero,"#28372d",4.4);this.mapMark(state.hero,"#fff3b9",3.3);
   }
@@ -2716,6 +2733,10 @@ function makeLevel(index, bossRetry=false) {
       state.playerTeam.push(p,pw);
     }
     state.partner=state.partners[0];state.pinkWolf=state.partnerWolves[0];
+    // Each player's chosen character (picked in the room before the start).
+    const looks=coop?.looks||[0,1,2];
+    const team=[[state.hero,state.wolf],...state.partners.map((p,k)=>[p,state.partnerWolves[k]])];
+    team.forEach(([h,w],k)=>{h.look=looks[k]??k;w.pink=h.look>0;w.dark=h.look===2;});
   }
   render.setLevel(state);
   camera(true);
@@ -2731,6 +2752,8 @@ function localHero(){
 function localWolf(){
   return coop?.role==="guest"&&state.partnerWolves?.[coop.slot-1]||state.wolf;
 }
+const lookNames=["הנינג׳ה","נינג׳ת הגאות","הנינג׳ה הלבן"];
+function heroLook(o){return o?.look??(o?.coopPartner?o.slot:0);}
 function allHeroes(){return [state.hero,...(state.partners||[])];}
 function wolfOf(h){return h.coopPartner?state.partnerWolves[h.slot-1]:state.wolf;}
 function camera(snap=false){
@@ -3649,7 +3672,7 @@ function reviveWithPotion(p,down,helper){
   const w=wolfOf(down);
   if(w.hp<=0){w.hp=Math.round(w.max*.5);Object.assign(w,along(down,down.dir+Math.PI,36));w.engaged=false;w.target=null;}
   effect("burst",down,"#eaffc2",.6,{size:52,seed:2});effect("burst",p,"#b9ffe4",.46,{size:44,seed:3});sound("potion");
-  note((down.slot===2?"הנינג׳ה הלבן":down.coopPartner?"נינג׳ת הגאות":"הנינג׳ה")+" חזר/ה לחיים בזכות השיקוי!",1.8);
+  note(lookNames[heroLook(down)]+" חזר/ה לחיים בזכות השיקוי!",1.8);
 }
 function pickupPotion(p){
   const team=allHeroes();
@@ -3928,8 +3951,8 @@ function wireGuest(room,conn){
   conn.on("open",()=>{
     if(coop!==room)return;
     if(room.links.length>=2||room.round>0&&mode==="play"){sendLink(link,{t:"full"});setTimeout(()=>conn.close(),300);return;}
-    room.links.push(link);link.slot=room.links.length;
-    room.ready=room.peer=true;roomNotice="";showRoom();
+    room.links.push(link);link.slot=room.links.length;link.look=freeLook(room,link);
+    room.ready=room.peer=true;roomNotice="";sendLobby(room);showRoom();
   });
   conn.on("data",message=>{if(coop===room)handleRoomMessage(room,message,link);});
   conn.on("close",()=>{if(coop===room)dropLink(room,link);});
@@ -3943,7 +3966,7 @@ function dropLink(room,link){
   if(p&&room.round>0){p.hp=0;p.gone=true;note((p.slot===2?"השחקן השלישי":"השחקן השני")+" התנתק",2.4);}
   if(!room.links.length){leaveRoom(roomMessages.lost,false);return;}
   if(!(room.round>0&&mode==="play"))room.links.forEach((l,k)=>l.slot=k+1);
-  room.ready=room.links.length>0;showRoom();
+  room.ready=room.links.length>0;sendLobby(room);showRoom();
 }
 function wireConnection(room,conn){
   // Guest side: a single link to the host.
@@ -3958,7 +3981,17 @@ function showRoom(){
   $("coopForm").hidden=active;
   $("coopSession").hidden=!active;
   $("coopCodeLabel").textContent=coop?.code||"";
-  $("coopRole").textContent=coop?.role==="host"?"אתה הנינג׳ה עם הזאב הלבן":coop?.slot===2?"אתה הנינג׳ה הלבן עם הזאב השחור":"את הנינג׳ה עם הזאב הוורוד";
+  const myLook=coop?.role==="host"?coop.look:coop?.myLook;
+  $("coopRole").textContent=coop?(myLook==null?"בחרו דמות:":`הדמות שלך: ${lookNames[myLook]} · אפשר להחליף לדמות פנויה`):"";
+  const taken=coop?.role==="host"?coop.links.map(l=>l.look):(coop?.taken||[]);
+  const inLobby=!!coop&&mode!=="play";
+  $("coopPicks").hidden=!inLobby;
+  for(const b of document.querySelectorAll("#coopPicks .pick")){
+    const look=Number(b.dataset.look);
+    b.classList.toggle("mine",look===myLook);
+    b.classList.toggle("taken",look!==myLook&&taken.includes(look));
+    b.disabled=look!==myLook&&taken.includes(look);
+  }
   $("coopLeave").hidden=!active;
   $("coopClose").textContent=mode==="play"?"חזרה למשחק":"סגור";
   $("coopStart").hidden=!active||coop.role!=="host"||mode==="play";
@@ -3969,6 +4002,26 @@ function showRoom(){
     coop.ready?(coop.role==="host"?`${coop.links.length+1} שחקנים מחוברים. אפשר להתחיל${coop.links.length<2?" או לחכות לשחקן שלישי":""}.`:"מחכים שמארח החדר יתחיל את השלב."):"מחכים לשחקנים נוספים (עד 3)."));
   $("coopLinkState").hidden=mode!=="play"||!active||coop.peer;
 }
+function freeLook(room,except=null){
+  const used=[room.look,...room.links.filter(l=>l!==except).map(l=>l.look)];
+  return [0,1,2].find(k=>!used.includes(k));
+}
+function sendLobby(room){
+  // Tell every guest which characters are taken and which one is theirs.
+  for(const l of room.links)sendLink(l,{t:"lobby",mine:l.look,taken:[room.look,...room.links.filter(x=>x!==l).map(x=>x.look)]});
+}
+function pickLook(look){
+  const room=coop;
+  if(!room||mode==="play"||![0,1,2].includes(look))return;
+  if(room.role==="host"){
+    if(room.links.some(l=>l.look===look))return;
+    room.look=look;sendLobby(room);showRoom();
+  }else{
+    if((room.taken||[]).includes(look))return;
+    sendRoom(room,{t:"pick",look});
+  }
+}
+for(const b of document.querySelectorAll("#coopPicks .pick"))b.addEventListener("click",()=>pickLook(Number(b.dataset.look)));
 function openRoom(){
   clearInput();
   showRoom();
@@ -4011,7 +4064,7 @@ async function connectRoom(action,code){
   }finally{roomBusy=false;showRoom();}
 }
 function makeRoomState(base){
-  return {...base,round:0,ready:false,peer:false,events:[],sequence:0,ack:0,remote:null,until:0,errorCount:0,hasFrame:false,peerAt:performance.now(),links:[],players:2,slot:1};
+  return {...base,round:0,ready:false,peer:false,events:[],sequence:0,ack:0,remote:null,until:0,errorCount:0,hasFrame:false,peerAt:performance.now(),links:[],players:2,slot:1,look:0,myLook:null,taken:[]};
 }
 function leaveRoom(message="",inform=true){
   const room=coop;
@@ -4056,7 +4109,8 @@ function startRoom(stage=null,retry=false){
   resetCoopRound(room,round);
   room.links.forEach((l,k)=>l.slot=k+1);
   room.players=room.links.length+1;
-  for(const l of room.links)sendLink(l,{t:"start",round,stage,retry:!!retry,players:room.players,slot:l.slot});
+  room.looks=[room.look,...room.links.map(l=>l.look)];
+  for(const l of room.links)sendLink(l,{t:"start",round,stage,retry:!!retry,players:room.players,slot:l.slot,looks:room.looks});
   beginCoop(stage,retry);
   showRoom();
 }
@@ -4292,13 +4346,21 @@ function handleRoomMessage(room,m,link=null){
     link.peerAt=performance.now();
     if(m.t==="bye"){link.conn.close();dropLink(room,link);return;}
     if(m.t==="i"&&m.round===room.round&&room.round>0)applyRemoteInput(link,m.input);
+    if(m.t==="pick"&&mode!=="play"){
+      const look=Number(m.look);
+      const free=[0,1,2].includes(look)&&room.look!==look&&!room.links.some(l=>l!==link&&l.look===look);
+      if(free){link.look=look;}
+      sendLobby(room);showRoom();
+    }
     return;
   }
   // guest
   if(m.t==="bye"){leaveRoom(roomMessages.closed,false);return;}
+  if(m.t==="lobby"){room.myLook=Number.isInteger(m.mine)?m.mine:null;room.taken=Array.isArray(m.taken)?m.taken.filter(Number.isInteger):[];showRoom();return;}
   if(m.t==="full"){leaveRoom("החדר מלא (עד 3 שחקנים) או שהמשחק כבר התחיל.",false);return;}
   if(m.t==="start"&&Number.isSafeInteger(m.round)){
     room.players=clamp(Number(m.players)||2,2,3);room.slot=clamp(Number(m.slot)||1,1,2);
+    room.looks=Array.isArray(m.looks)&&m.looks.length===room.players&&m.looks.every(v=>[0,1,2].includes(v))?m.looks:null;
     resetCoopRound(room,m.round);beginCoop(Number(m.stage)||0,m.retry===true);showRoom();return;
   }
   if(m.t==="end"&&m.round===room.round&&mode==="play"){finish(m.won===true);return;}
