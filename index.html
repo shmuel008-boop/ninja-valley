@@ -66,7 +66,8 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
 .actions button.quiet {background:#1e2e24e8}
 .actions button[data-action=orb],.actions button.special {background:#214d57ea}
 .actions button.wolf-energy {background:#564077;color:#fae5ff;border-color:#d9b3ff}
-.actions button.wolf-energy:disabled {opacity:.66;cursor:default}
+.actions button.wolf-energy:disabled,.actions button.hawk:disabled {opacity:.66;cursor:default}
+.actions button.hawk {background:#6b4a22;color:#fff1d6;border-color:#ffd38a}
 .actions button.active {background:#775336;border-color:#fff1bc}
 .actions button:active,.powers button:active {filter:brightness(1.4)}
 .actions .touch-action {display:none}
@@ -162,6 +163,7 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
         <label><span id="heroHudLabel">נינג׳ה</span> <span id="heroNum">100</span></label><div class="track"><i id="heroFill"></i></div>
         <label><span id="wolfHudLabel">זאב</span> <span id="wolfNum">80</span></label><div class="track"><i id="wolfFill"></i></div>
         <label>אנרגיה <span id="kiNum">100</span></label><div class="track"><i id="kiFill"></i></div>
+        <label id="hawkMeter" style="display:none">נץ <span id="hawkNum">70</span></label><div class="track" id="hawkTrack" style="display:none"><i id="hawkFill"></i></div>
       </div>
     </div>
     <div class="objective">
@@ -181,6 +183,7 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
     <nav class="actions" aria-label="פעולות קרב">
       <button id="wolfBtn" class="quiet" data-action="wolf" type="button" aria-pressed="false"><b>♞</b><span id="wolfMode">שלח זאב</span><kbd>Q</kbd></button>
 <button id="wolfEnergyBtn" class="wolf-energy" data-action="wolfEnergy" type="button" hidden><b>✦</b><span id="wolfEnergyLabel">אנרגיית זאב</span><kbd>F</kbd></button>
+      <button id="hawkBtn" class="hawk" data-action="hawk" type="button" hidden><b>🦅</b><span id="hawkLabel">שלח נץ</span><kbd>G</kbd></button>
       <button id="mountBtn" data-action="mount" hidden aria-pressed="false"><b aria-hidden="true">♞</b><span id="mountLabel">רכיבה</span><kbd>R</kbd></button>
       <button class="touch-action quiet" data-action="dash" type="button"><b>↯</b>חמוק</button>
       <button class="touch-action" data-action="blade" type="button"><b>⚔</b>חרבות</button>
@@ -497,6 +500,75 @@ for(let i=0;i<finale.length;i++){
     foes,potions,landmarks,boss:{...bosses[0],x:ax,y:ay},bosses});
 }
 
+// ---- Epic stages 27–31: brand-new arenas, elite foes, two bosses each, hawks and flame blades.
+const epic=[
+  {name:"מבצר הבמבוק הארגמני", ground:"#4a2420", tint:"#b8735a", path:"#c9a27a", warm:"#ffb07a", leaf:"#ff9bb0", fog:"#6b3a3a", palette:16, density:.12, fx:"petals",
+    props:["pagodaGate","weaponRack","fireLantern"], main:18,
+    trail:[[1020,1190],[1000,1010],[730,860],[800,650],[1150,560],[1300,410],[1060,270],[1040,0]], arena:[1050,290],
+    intro:"מבצר הסמוראים בוער – השוגון הארגמני ודרקון המלחמה מחכים בחצר",
+    bosses:[
+      {name:"השוגון הארגמני",art:"crimson-shogun",hp:3300,speed:112,reach:118,damage:32,moves:["swing","charge","ring","spray"],rageMoves:["charge","storm","ring","quake"],color:"#ff6a4a",size:160,stride:110},
+      {name:"דרקון המלחמה",art:"war-dragon",hp:3100,speed:104,reach:122,damage:32,moves:["spray","charge","swing"],rageMoves:["rain","spray","charge","quake"],color:"#ffb24a",size:165,stride:112}]},
+  {name:"פסגת רוחות הקרח", ground:"#9fb6c4", tint:"#e4f2fa", path:"#f2f7fa", warm:"#cfefff", leaf:"#dff6ff", fog:"#8fb3c9", palette:17, density:.1, fx:"snow",
+    props:["frostPine","frozenWarrior","iceSpire"], main:19,
+    trail:[[700,1190],[720,1010],[1000,880],[1320,760],[1240,560],[910,470],[880,300],[900,0]], arena:[900,290],
+    intro:"על הפסגה הקפואה – קיסרית הקרח והממותה הקרחונית",
+    bosses:[
+      {name:"קיסרית הקרח",art:"ice-empress",hp:3200,speed:108,reach:112,damage:32,moves:["rain","storm","ring"],rageMoves:["rain","storm","ring","tide"],color:"#9fe3ff",size:150,stride:104},
+      {name:"הממותה הקרחונית",art:"glacier-mammoth",hp:3700,speed:92,reach:126,damage:34,moves:["quake","charge","swing"],rageMoves:["quake","charge","quake","ring"],color:"#bfe9ff",size:178,stride:118}]},
+  {name:"חורבות מדבר הרעם", ground:"#4a2f26", tint:"#c78f62", path:"#d6aa78", warm:"#ffcf8a", leaf:"#c9a7ff", fog:"#5a3e5e", palette:18, density:.08, fx:"sand",
+    props:["thunderObelisk","giantSkull","sandArch"], main:20,
+    trail:[[1400,1190],[1420,1020],[1150,900],[820,820],[700,620],[950,480],[1230,380],[1300,0]], arena:[1180,320],
+    intro:"סערת רעם מעל החורבות – הספינקס והג׳ין של הסערה",
+    bosses:[
+      {name:"ספינקס הרעם",art:"thunder-sphinx",hp:3600,speed:110,reach:120,damage:33,moves:["storm","charge","swing","rain"],rageMoves:["storm","rain","charge","ring"],color:"#c9a7ff",size:170,stride:114},
+      {name:"ג׳ין הסערה",art:"storm-djinn",hover:true,hp:3200,speed:128,reach:108,damage:32,moves:["storm","rain","charge"],rageMoves:["storm","rain","ring","storm"],color:"#a9b8ff",size:150,stride:120}]},
+  {name:"מקדש הירקן הרדוף", ground:"#173024", tint:"#5f8f72", path:"#7c8f6a", warm:"#9dffb8", leaf:"#7dffa8", fog:"#2f5a44", palette:19, density:.3, fx:"spirit",
+    props:["jadeLion","spiritPillar","ghostBell"], main:21,
+    trail:[[1020,1190],[1020,1010],[830,830],[1020,650],[1210,490],[1030,340],[1020,0]], arena:[1020,320],
+    intro:"במקדש הרדוף – טיטאן הירקן וקירין הרוחות",
+    bosses:[
+      {name:"טיטאן הירקן",art:"jade-titan",hp:3900,speed:90,reach:128,damage:35,moves:["quake","swing","charge"],rageMoves:["quake","ring","quake","charge"],color:"#7dffa8",size:182,stride:116},
+      {name:"קירין הרוחות",art:"ghost-kirin",hp:3300,speed:132,reach:106,damage:32,moves:["charge","rain","swing"],rageMoves:["rain","charge","ring","storm"],color:"#a8ffd0",size:150,stride:122}]},
+  {name:"מצודת השמיים של קיסר הצל", ground:"#1c1624", tint:"#6a5a8a", path:"#8a7a9a", warm:"#d9a8ff", leaf:"#c58cff", fog:"#3a2a52", palette:20, density:.05, fx:"void",
+    props:["voidBrazier","floatingCrystal","emperorBanner"], main:22,
+    trail:[[1020,1190],[1010,1010],[760,840],[820,640],[1150,560],[1290,400],[1070,260],[1020,0]], arena:[1040,290],
+    intro:"הקרב האחרון בשמיים: קיסר הצל ועוף החול של הריק",
+    bosses:[
+      {name:"קיסר הצל",art:"shadow-emperor",hp:4400,speed:112,reach:130,damage:36,moves:["swing","charge","ring","tide"],rageMoves:["tide","quake","storm","charge","ring"],color:"#c58cff",size:188,stride:120},
+      {name:"עוף החול של הריק",art:"void-phoenix",hover:true,hp:3500,speed:136,reach:110,damage:33,moves:["rain","storm","charge"],rageMoves:["rain","storm","charge","rain"],color:"#b06cff",size:160,stride:124}]}
+];
+for(let i=0;i<epic.length;i++){
+  const f=epic[i],[ax,ay]=f.arena,start=f.trail[1];
+  const foes=[],potions=[],landmarks=[];
+  const others=[18,19,20,21,22].filter(k=>k!==f.main);
+  const count=50+i*3;
+  for(let k=0;k<count*4&&foes.length<count;k++){
+    const p=trailPoint(f.trail,.15+.72*((k*.6180339)%1)), side=k%2?1:-1, off=45+((k*53)%200);
+    let x=p.x+p.nx*off*side, y=p.y+p.ny*off*side;
+    if(x<110||x>1930||y<130||y>1110)continue;
+    if(Math.hypot(x-ax,y-ay)<230||Math.hypot(x-start[0],y-start[1])<250)continue;
+    const kind=k%2===0?f.main:k%6===1?14+(k%4):others[k%others.length];
+    foes.push([kind,Math.round(x),Math.round(y)]);
+  }
+  // Plenty of potions for three fighters, plus golden team potions that heal everyone.
+  for(let k=0;k<24;k++){
+    const p=trailPoint(f.trail,.05+.74*k/23), side=k%2?1:-1, off=40+(k%3)*28;
+    potions.push([Math.round(p.x+p.nx*off*side),Math.round(p.y+p.ny*off*side),k%6===5?1:0]);
+  }
+  for(let gx=150;gx<1950;gx+=165)for(let gy=150;gy<1110;gy+=140){
+    const h=Math.sin(gx*12.9898+gy*78.233+i*53.1)*43758.5453, r=h-Math.floor(h);
+    const x=gx+(r-.5)*90, y=gy+((r*7)%1-.5)*70;
+    if(trailDistance(f.trail,x,y)<125||Math.hypot(x-ax,y-ay)<300||Math.hypot(x-start[0],y-start[1])<160)continue;
+    if(r<.38)continue;
+    landmarks.push([Math.round(x),Math.round(y),+(0.85+((r*13)%1)*.5).toFixed(2),Math.floor((r*29)%3)]);
+  }
+  const bosses=f.bosses.map((b,k)=>({...b,x:ax+(k?150:-150),y:ay+(k?16:0)}));
+  levels.push({...f,coast:8+i,finale:4+i,late:true,mountable:true,epic:true,hawks:true,flame:true,layout:30+i,hard:2.25+i*.1,pressure:6,
+    start,rivers:[],bridges:[],waterColors:["#555","#666","#777","#888","#999","#aaa","#bbb"],
+    foes,potions,landmarks,boss:{...bosses[0],x:ax,y:ay},bosses});
+}
+
 // ---- Water: rivers are curves x = f(y). Bridges are the only dry crossings.
 const riverX=(r,y)=>r.x+Math.sin(y*r.freq+r.phase)*r.amp+Math.sin(y*r.freq*2.3+r.phase*2)*r.amp*.25;
 const bridgeHalf=27;
@@ -554,7 +626,13 @@ const creatures = [
   {name:"בסיליסק הלגונה",art:"lagoon-raptor",hp:91,speed:108,reach:50,damage:10,size:59,stride:93},
   {name:"מקוק הגחלים",art:"ember-ape",hp:112,speed:85,reach:61,damage:12,size:72,stride:87,heavy:true},
   {name:"גמל שלמה לוטוס",art:"lotus-mantis",hp:102,speed:105,reach:69,damage:11,size:81,stride:96},
-  {name:"סרטן השונית",art:"coral-warden",hp:120,speed:73,reach:62,damage:12,size:58,stride:72,heavy:true}
+  {name:"סרטן השונית",art:"coral-warden",hp:120,speed:73,reach:62,damage:12,size:58,stride:72,heavy:true},
+  // 18–22: elite foes of the epic stages (bigger and tougher)
+  {name:"אוני ענק",art:"oni-brute",hp:170,speed:78,reach:68,damage:14,size:94,stride:90,heavy:true},
+  {name:"אביר יטי הכפור",art:"frost-yeti-knight",hp:180,speed:72,reach:66,damage:14,size:92,stride:86,heavy:true},
+  {name:"גולם החול",art:"sand-golem",hp:200,speed:62,reach:66,damage:15,size:96,stride:80,heavy:true},
+  {name:"רוח הירקן",art:"jade-specter",hp:130,speed:112,reach:62,damage:13,size:88,stride:96,hover:true},
+  {name:"לגיונר הצל",art:"shadow-legionnaire",hp:185,speed:86,reach:80,damage:15,size:94,stride:88,heavy:true}
 ];
 return { levels, powers, creatures, water };
 })();
@@ -1018,7 +1096,7 @@ function windAt(x,y,t){
   return Math.sin(t*1.15+x*.0042+y*.0017)*wind.breeze+Math.sin(t*2.3+x*.011+y*.007)*.15
     +gustBand(x,y,t)*wind.gust+wind.bias;
 }
-const sway={stormTree:.02,stormBamboo:.09,lanternTree:.025,glowShrooms:.03,pine:.03,bamboo:.075,fern:.11,fungus:.018,snowpine:.022,drybush:.12,palm:.045,moonWillow:.035,tropicPalm:.068,birdPlant:.10,emberOrchid:.088,rootMangrove:.034,nightLotus:.068};
+const sway={frostPine:.02,emperorBanner:.05,stormTree:.02,stormBamboo:.09,lanternTree:.025,glowShrooms:.03,pine:.03,bamboo:.075,fern:.11,fungus:.018,snowpine:.022,drybush:.12,palm:.045,moonWillow:.035,tropicPalm:.068,birdPlant:.10,emberOrchid:.088,rootMangrove:.034,nightLotus:.068};
 
 function pathCenter(y,layout){
   return 1020+Math.sin(y/230+layout*.29)*136+Math.sin(y/116+layout*.22)*44;
@@ -1049,7 +1127,12 @@ const grassColors=[
   ["#2f4a35","#3f5f42","#527250","#67865e","#88a07a"],   // 12 storm plateau
   ["#3a302c","#4a3b33","#5c4636","#73533a","#8f6640"],   // 13 volcanic ash
   ["#1f2d24","#2a3a2c","#384934","#4a5a3e","#5e6c4a"],   // 14 shadow forest
-  ["#a88a58","#b99a64","#c9aa70","#d7ba80","#e6cc95"]    // 15 sunken courtyard (dry)
+  ["#a88a58","#b99a64","#c9aa70","#d7ba80","#e6cc95"],   // 15 sunken courtyard (dry)
+  ["#5a2a24","#7a3a2c","#9a5238","#b86c48","#d98c62"],   // 16 crimson fortress
+  ["#8fa8b6","#aec4d0","#cadbe4","#e2edf3","#f7fbfd"],   // 17 frozen peak
+  ["#6a4a34","#86603f","#a07a4c","#b9925c","#d2ac72"],   // 18 thunder desert
+  ["#1e3a2c","#2a4d38","#3a6447","#4f7d5a","#6c9a72"],   // 19 haunted jade
+  ["#2a2236","#3a2f4a","#4c3d60","#604c78","#7a6294"]    // 20 shadow sky
 ];
 // Mix a hex colour toward another (used to build the sun-lit layer the wind reveals).
 function mix(a,b,t){
@@ -1429,7 +1512,12 @@ const props={
   stormTree:{art:30,height:165,tall:true}, runeStone:{art:31,height:120,tall:true}, stormBamboo:{art:32,height:140,tall:true},
   obsidianSpikes:{art:33,height:118,tall:true}, lavaVent:{art:34,height:92}, charredGate:{art:35,height:140,tall:true},
   lanternTree:{art:36,height:175,tall:true}, mossGate:{art:37,height:150,tall:true}, glowShrooms:{art:38,height:100},
-  coralPillar:{art:39,height:158,tall:true}, seaStatue:{art:40,height:132,tall:true}, pearlShrine:{art:41,height:120,tall:true}
+  coralPillar:{art:39,height:158,tall:true}, seaStatue:{art:40,height:132,tall:true}, pearlShrine:{art:41,height:120,tall:true},
+  pagodaGate:{art:42,height:170,tall:true}, weaponRack:{art:43,height:104,tall:true}, fireLantern:{art:44,height:96},
+  frostPine:{art:45,height:172,tall:true}, frozenWarrior:{art:46,height:140,tall:true}, iceSpire:{art:47,height:150,tall:true},
+  thunderObelisk:{art:48,height:166,tall:true}, giantSkull:{art:49,height:86}, sandArch:{art:50,height:156,tall:true},
+  jadeLion:{art:51,height:120,tall:true}, spiritPillar:{art:52,height:160,tall:true}, ghostBell:{art:53,height:150,tall:true},
+  voidBrazier:{art:54,height:130,tall:true}, floatingCrystal:{art:55,height:140,tall:true}, emperorBanner:{art:56,height:160,tall:true}
 };
 
 function worldSprite(g,img,height,mirror=false,dx=0,dy=0,stretch=1) {
@@ -1532,6 +1620,31 @@ embeddedImages["art/finale-arena-0.webp"]="art-finale-arena-0.webp";
 embeddedImages["art/finale-arena-1.webp"]="art-finale-arena-1.webp";
 embeddedImages["art/finale-arena-2.webp"]="art-finale-arena-2.webp";
 embeddedImages["art/finale-arena-3.webp"]="art-finale-arena-3.webp";
+embeddedImages["art/prop-42.webp"]="art-prop-42.webp";
+embeddedImages["art/prop-43.webp"]="art-prop-43.webp";
+embeddedImages["art/prop-44.webp"]="art-prop-44.webp";
+embeddedImages["art/prop-45.webp"]="art-prop-45.webp";
+embeddedImages["art/prop-46.webp"]="art-prop-46.webp";
+embeddedImages["art/prop-47.webp"]="art-prop-47.webp";
+embeddedImages["art/prop-48.webp"]="art-prop-48.webp";
+embeddedImages["art/prop-49.webp"]="art-prop-49.webp";
+embeddedImages["art/prop-50.webp"]="art-prop-50.webp";
+embeddedImages["art/prop-51.webp"]="art-prop-51.webp";
+embeddedImages["art/prop-52.webp"]="art-prop-52.webp";
+embeddedImages["art/prop-53.webp"]="art-prop-53.webp";
+embeddedImages["art/prop-54.webp"]="art-prop-54.webp";
+embeddedImages["art/prop-55.webp"]="art-prop-55.webp";
+embeddedImages["art/prop-56.webp"]="art-prop-56.webp";
+embeddedImages["art/island-ground-8.webp"]="art-island-ground-8.webp";
+embeddedImages["art/island-ground-9.webp"]="art-island-ground-9.webp";
+embeddedImages["art/island-ground-10.webp"]="art-island-ground-10.webp";
+embeddedImages["art/island-ground-11.webp"]="art-island-ground-11.webp";
+embeddedImages["art/island-ground-12.webp"]="art-island-ground-12.webp";
+embeddedImages["art/finale-arena-4.webp"]="art-finale-arena-4.webp";
+embeddedImages["art/finale-arena-5.webp"]="art-finale-arena-5.webp";
+embeddedImages["art/finale-arena-6.webp"]="art-finale-arena-6.webp";
+embeddedImages["art/finale-arena-7.webp"]="art-finale-arena-7.webp";
+embeddedImages["art/finale-arena-8.webp"]="art-finale-arena-8.webp";
 // Third player: white-clad ninja and black wolf.
 embeddedImages["chars/white.webp"]="chars-white.webp";
 charMeta["white"]={grid:4,fig:0.7371,base:.92,frames:16,noFlash:true};
@@ -1558,8 +1671,44 @@ charMeta["female-ride-front"]={grid:4,fig:0.7374,base:.92,frames:16,noFlash:true
 charMeta["female-ride-rear"]={grid:4,fig:0.7274,base:.92,frames:16,noFlash:true};
 charMeta["female-rider-front"]={grid:4,fig:0.7812,base:.92,frames:16,noFlash:true};
 charMeta["female-rider-rear"]={grid:4,fig:0.7915,base:.92,frames:16,noFlash:true};
-const bossArt=new Set(["storm-serpent","thunder-phoenix","lava-ape","obsidian-warden","shadow-mantis","shadow-stag","abyss-king","tide-ronin","lagoon-raptor","ember-ape","lotus-mantis","coral-warden","reef-king","sand-ruler", "river-king", "frost-dragon", "snow-griffin", "phoenix", "celestial-kirin","jade-serpent","bronze-warden","moon-stag","eclipse-ronin"]);
-const hoverArt=new Set(["frost-dragon", "snow-griffin", "phoenix", "thunder-phoenix"]);
+embeddedImages["chars/crimson-shogun.webp"]="chars-crimson-shogun.webp";
+charMeta["crimson-shogun"]={grid:4,fig:0.7548,base:.92,frames:16,noFlash:false};
+embeddedImages["chars/war-dragon.webp"]="chars-war-dragon.webp";
+charMeta["war-dragon"]={grid:4,fig:0.734,base:.92,frames:16,noFlash:false};
+embeddedImages["chars/ice-empress.webp"]="chars-ice-empress.webp";
+charMeta["ice-empress"]={grid:4,fig:0.7444,base:.92,frames:16,noFlash:false};
+embeddedImages["chars/glacier-mammoth.webp"]="chars-glacier-mammoth.webp";
+charMeta["glacier-mammoth"]={grid:4,fig:0.6923,base:.92,frames:16,noFlash:false};
+embeddedImages["chars/thunder-sphinx.webp"]="chars-thunder-sphinx.webp";
+charMeta["thunder-sphinx"]={grid:4,fig:0.7548,base:.92,frames:16,noFlash:false};
+embeddedImages["chars/storm-djinn.webp"]="chars-storm-djinn.webp";
+charMeta["storm-djinn"]={grid:4,fig:0.7548,base:.92,frames:16,noFlash:false};
+embeddedImages["chars/jade-titan.webp"]="chars-jade-titan.webp";
+charMeta["jade-titan"]={grid:4,fig:0.734,base:.92,frames:16,noFlash:false};
+embeddedImages["chars/ghost-kirin.webp"]="chars-ghost-kirin.webp";
+charMeta["ghost-kirin"]={grid:4,fig:0.7027,base:.92,frames:16,noFlash:false};
+embeddedImages["chars/shadow-emperor.webp"]="chars-shadow-emperor.webp";
+charMeta["shadow-emperor"]={grid:4,fig:0.7496,base:.92,frames:16,noFlash:false};
+embeddedImages["chars/void-phoenix.webp"]="chars-void-phoenix.webp";
+charMeta["void-phoenix"]={grid:4,fig:0.7652,base:.92,frames:16,noFlash:false};
+embeddedImages["chars/oni-brute.webp"]="chars-oni-brute.webp";
+charMeta["oni-brute"]={grid:4,fig:0.7496,base:.92,frames:16,noFlash:false};
+embeddedImages["chars/frost-yeti-knight.webp"]="chars-frost-yeti-knight.webp";
+charMeta["frost-yeti-knight"]={grid:4,fig:0.7496,base:.92,frames:16,noFlash:false};
+embeddedImages["chars/sand-golem.webp"]="chars-sand-golem.webp";
+charMeta["sand-golem"]={grid:4,fig:0.734,base:.92,frames:16,noFlash:false};
+embeddedImages["chars/jade-specter.webp"]="chars-jade-specter.webp";
+charMeta["jade-specter"]={grid:4,fig:0.734,base:.92,frames:16,noFlash:false};
+embeddedImages["chars/shadow-legionnaire.webp"]="chars-shadow-legionnaire.webp";
+charMeta["shadow-legionnaire"]={grid:4,fig:0.7496,base:.92,frames:16,noFlash:false};
+embeddedImages["chars/hawk-gold.webp"]="chars-hawk-gold.webp";
+charMeta["hawk-gold"]={grid:4,fig:0.4579,base:.92,frames:16,noFlash:true};
+embeddedImages["chars/hawk-rose.webp"]="chars-hawk-rose.webp";
+charMeta["hawk-rose"]={grid:4,fig:0.4631,base:.92,frames:16,noFlash:true};
+embeddedImages["chars/hawk-frost.webp"]="chars-hawk-frost.webp";
+charMeta["hawk-frost"]={grid:4,fig:0.4683,base:.92,frames:16,noFlash:true};
+const bossArt=new Set(["crimson-shogun","war-dragon","ice-empress","glacier-mammoth","thunder-sphinx","storm-djinn","jade-titan","ghost-kirin","shadow-emperor","void-phoenix","oni-brute","frost-yeti-knight","sand-golem","jade-specter","shadow-legionnaire","storm-serpent","thunder-phoenix","lava-ape","obsidian-warden","shadow-mantis","shadow-stag","abyss-king","tide-ronin","lagoon-raptor","ember-ape","lotus-mantis","coral-warden","reef-king","sand-ruler", "river-king", "frost-dragon", "snow-griffin", "phoenix", "celestial-kirin","jade-serpent","bronze-warden","moon-stag","eclipse-ronin"]);
+const hoverArt=new Set(["storm-djinn","void-phoenix","jade-specter","frost-dragon", "snow-griffin", "phoenix", "thunder-phoenix"]);
 function layoutFor(name,m){
   const turn=m.frames>=19?16:null, death=m.frames>=24?19:null;
   if(bossArt.has(name))return {walk:[0,8],windup:[8,9,10],strike:[11,12],cast:13,hurt:14,down:15,turn,idle:0};
@@ -1767,11 +1916,11 @@ class Painter {
     const [grass,images,details,runFrames,charImgs,bladeAtlases,islandTextures,coastalRun,coastalBlades]=await Promise.all([
       loadImage("art/meadow.webp"),
       Promise.all(spriteIds.map(async i=>[i,await loadImage("art/sprite-"+i+".webp")])),
-      Promise.all(Array.from({length:42},(_,i)=>i===10?null:loadImage("art/prop-"+i+".webp"))),
+      Promise.all(Array.from({length:57},(_,i)=>i===10?null:loadImage("art/prop-"+i+".webp"))),
       loadImage("art/ninja-run-atlas.webp").then(rigRunAtlas).catch(()=>null),
       Promise.all(charNames.map(async n=>[n,await loadImage("chars/"+n+".webp")])),
       Promise.all(blades.map((_,i)=>loadImage("art/ninja-blade-"+i+".webp").catch(()=>null))),
-      Promise.all(Array.from({length:8},(_,i)=>loadImage("art/island-ground-"+i+".webp"))),
+      Promise.all(Array.from({length:13},(_,i)=>loadImage("art/island-ground-"+i+".webp"))),
       loadImage("art/coastal-run.webp"),
       Promise.all(["cut","diagonal","spin"].map(name=>loadImage("art/coastal-"+name+".webp")))
     ]);
@@ -1791,7 +1940,7 @@ class Painter {
     this.ninjaSheets=[this.chars["ninja-front"],this.chars["ninja-rear"]];
     this.coastalSheets=[this.chars["hero-front"],this.chars["hero-rear"]];
     this.islandTextures=islandTextures;
-    this.finaleArenas=await Promise.all([0,1,2,3].map(i=>loadImage("art/finale-arena-"+i+".webp").catch(()=>null)));
+    this.finaleArenas=await Promise.all([0,1,2,3,4,5,6,7,8].map(i=>loadImage("art/finale-arena-"+i+".webp").catch(()=>null)));
     this.coastalRun=coastalFigure.run.map(fig=>({img:coastalRun,fig,grid:4,base:.92}));
     this.coastalBlades=coastalBlades.map((img,i)=>({img,fig:coastalFigure.blade[i]}));
     try{
@@ -2077,7 +2226,33 @@ class Painter {
     if(level.layout===5&&p.kind!=="fern")glow(g,0,-size*.46,size*.56,"#80a5c3",.13);
     g.restore();
   }
+  hawk(g,hk,time,flame){
+    const ch=this.chars[["hawk-gold","hawk-rose","hawk-frost"][hk.look]||"hawk-gold"];
+    if(!ch)return;
+    const down=hk.hp<=0, alt=down?0:Math.max(0,hk.alt||0), sh=down?1:Math.max(.35,1-alt/160);
+    g.save();g.globalAlpha=.34*sh;ell(g,hk.x,hk.y,22*sh,7*sh,"#10140c");g.restore();
+    let pose;
+    if(down)pose=15;
+    else if(hk.flash>.12)pose=14;
+    else if(hk.strike>0)pose=11;
+    else if(hk.mode===1&&alt<32)pose=9+Math.floor(time*8)%2;
+    else pose=Math.floor(time*12+hk.look*3)%8;
+    g.save();g.translate(hk.x,hk.y);
+    if(!down&&flame)glow(g,0,-alt-20,28,["#ff9a2e","#ff4f8b","#6fd2ff"][hk.look]||"#ff9a2e",.28);
+    if(down)g.globalAlpha=.85;
+    drawChar(g,ch,pose,down?38:48,Math.cos(hk.dir||0)<0,-alt);
+    g.restore();
+  }
   potion(g,p,time) {
+    if(p.team){
+      // Golden team potion: bigger, brighter, with a ring of sparks.
+      const y=p.y+Math.sin(time*4+p.x)*3-12;
+      ell(g,p.x,p.y,16,5,"#3b2a0e88");
+      glow(g,p.x,y-16,52,"#ffd84a",.6);
+      g.save();g.translate(p.x,y);worldSprite(g,this.sprites[15],40);g.restore();
+      for(let i=0;i<5;i++){const a=time*2.4+i*TAU/5;ell(g,p.x+Math.cos(a)*24,y-16+Math.sin(a)*18,2.2,2.2,"#fff3b0");}
+      return;
+    }
     const y=p.y+Math.sin(time*4+p.x)*3-10;
     ell(g,p.x,p.y,12,4,"#213b2e77");
     glow(g,p.x,y-13,32,"#d8d4ff",.54);
@@ -2208,6 +2383,15 @@ class Painter {
     g.closePath();g.fillStyle=e.color;g.fill();
     g.beginPath();g.arc(0,0,r,start+.065,end-.085);
     g.strokeStyle="#fff9df";g.lineWidth=alpha*2.7;g.stroke();
+    if(e.value===1){
+      // Fire licking off the edge of the slash.
+      const n=full?18:10, seed=(e.seed||0)*7.1;
+      for(let i=0;i<n;i++){
+        const f=start+(end-start)*(i+.5)/n, flick=Math.sin(seed+i*2.3+p*9)*.5+.5, out=r+4+flick*14+p*10;
+        glow(g,Math.cos(f)*(r-3),Math.sin(f)*(r-3),12+flick*10,e.color,.55*alpha);
+        ell(g,Math.cos(f)*out,Math.sin(f)*out,3+flick*3,2,i%3?e.color:"#fff2b0",f);
+      }
+    }
   }
   // A soft bright streak rides along each gust band, like wind rolling over a field.
   windSheen(g,left,top,right,bottom,time){
@@ -2287,6 +2471,40 @@ class Painter {
   }
   weather(g,level,left,top,right,bottom,time){
     const b=level.biome;
+    if(level.epic){
+      const fx=level.fx, wide=right-left+80, tall=bottom-top+80;
+      if(fx==="snow"){
+        for(let i=0;i<170;i++){
+          const fall=30+(i%6)*10, x=left+((i*131.3+Math.sin(time*.8+i)*34+time*40)%wide)-40;
+          const y=top+((i*71.9+time*fall)%tall)-40, r=1+(i%4)*.6;
+          g.globalAlpha=.55+.3*((i%3)/2);ell(g,x,y,r,r,"#ffffff");
+        }
+      }else if(fx==="petals"){
+        for(let i=0;i<70;i++){
+          const x=left+((i*173.1+time*(38+i%5*9))%wide)-40, y=top+((i*89.7+time*(22+i%4*6))%tall)-40;
+          g.globalAlpha=.75;ell(g,x,y,3.2,1.6,i%3?"#ff9bb0":"#ffd0da",time*2+i);
+        }
+        for(let i=0;i<24;i++){
+          const x=(i*179.29+time*30)%(W+90)-40, y=H-(i*91.76+time*36)%(H+45);
+          if(x<left||x>right||y<top||y>bottom)continue;
+          g.globalAlpha=.35+.25*Math.sin(time*3.6+i);ell(g,x,y,2.4,1,"#ffb16a",-.2);
+        }
+      }else if(fx==="sand"){
+        for(let i=0;i<110;i++){
+          const x=left+((i*211.7+time*(180+(i%7)*30))%wide)-40, y=top+((i*97.1)%tall)+Math.sin(time*2+i)*9;
+          g.globalAlpha=.32;ell(g,x,y,3,.8,i%3?"#f2cf98":"#b98a56",.05);
+        }
+        const flash=Math.max(0,Math.sin(time*.9)*Math.sin(time*5.3)-.86)*5;
+        if(flash>0){g.globalAlpha=flash*.5;g.fillStyle="#e6dcff";g.fillRect(left,top,right-left,bottom-top);}
+      }else{
+        const color=fx==="spirit"?["#8dffb6","#d4ffe4"]:["#b57cff","#ffb6ff"];
+        for(let i=0;i<60;i++){
+          const x=left+((i*151.1+Math.sin(time*.6+i)*50)%(right-left)), y=bottom-((i*83.3+time*(14+i%5*5))%(bottom-top+40));
+          g.globalAlpha=.25+.4*Math.abs(Math.sin(time*1.7+i));glow(g,x,y,5+(i%3)*2,color[i%2],.9);
+        }
+      }
+      g.globalAlpha=1;return;
+    }
     if(b==="desert"){
       // Blowing sand: fast grains skimming low across the dunes.
       for(let i=0;i<90;i++){
@@ -2519,6 +2737,14 @@ class Painter {
       const grass=this.tufts[grassIndex++];
       if(grass.x>=grassLeft&&grass.x<=grassRight)drawGrass(g,this.grassFrames,grass,time);
     }
+    if(state.level.flame)for(const hero of [state.hero,...(state.partners||[])]){
+      // Flame aura on the sword hand in the epic stages, in each ninja's colour.
+      if(hero.hp<=0||!contains(hero,left,top,right,bottom))continue;
+      const c=["#ff9a2e","#ff4f8b","#6fd2ff"][hero.look??(hero.coopPartner?hero.slot:0)]||"#ff9a2e";
+      const side=hero.faceSide||1, hx=hero.x+side*20, hy=hero.y-(hero.mounted?52:34);
+      glow(g,hx,hy,hero.blade>0?34:22,c,hero.blade>0?.5:.3);
+      for(let i=0;i<4;i++){const f=Math.sin(time*11+i*1.9)*.5+.5;ell(g,hx+Math.sin(time*7+i*2)*5,hy-6-f*12-i*3,2.4+f*2,3.5+f*3,i%2?c:"#fff0b0");}
+    }
     for(const p of state.potions)if(contains(p,left,top,right,bottom))this.potion(g,p,time);
     if(state.partners?.length)for(const party of [state.hero,...state.partners]){
       if(party.hp>0)continue;
@@ -2533,6 +2759,7 @@ class Painter {
     if(marked?.hp>0&&contains(marked,left,top,right,bottom))this.wolfMark(g,marked,time);
     for(const s of state.shots)if(contains(s,left,top,right,bottom))this.shot(g,s,time);
     for(const e of state.effects)if(contains(e,left,top,right,bottom))this.effect(g,e);
+    if(state.hawks?.length)for(const hk of state.hawks)if(contains(hk,left,top,right,bottom))this.hawk(g,hk,time,state.level.flame);
     for(let i=0;i<72;i++){
       const x=(i*151.11+time*(8+i%9))%W,y=(i*79.03+Math.sin(time*.86+i)*33+H)%H;
       if(x<left||x>right||y<top||y>bottom)continue;
@@ -2569,13 +2796,13 @@ try {
 let state, mode="menu", selectedStage=unlocked, time=0, audio;
 const keys=new Set(), held=new Map(), touch={id:null,x:0,y:0};
 const commands = {
-  KeyJ:"blade",KeyK:"orb",Space:"dash",KeyQ:"wolf",KeyE:"special",KeyR:"mount",KeyF:"wolfEnergy"
+  KeyJ:"blade",KeyK:"orb",Space:"dash",KeyQ:"wolf",KeyE:"special",KeyR:"mount",KeyF:"wolfEnergy",KeyG:"hawk"
 };
 const repeatKeys=["KeyJ","KeyK","Space"];
 const moveKeys = new Set(["KeyA","KeyD","KeyW","KeyS","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"]);
 const isTouch = matchMedia("(pointer: coarse)");
 const cam={x:0,y:0}, input={x:0,y:0};
-const solidRadius={stormTree:16,runeStone:20,stormBamboo:12,obsidianSpikes:24,lavaVent:22,charredGate:14,lanternTree:18,mossGate:14,glowShrooms:16,coralPillar:16,seaStatue:24,pearlShrine:22,tropicPalm:13,flowerRock:16,basaltColumns:23,pumice:15,rootMangrove:18,coralTemple:23,rock:26,pine:15,stone:22,tent:32,fungus:17,lantern:10,cactus:14,pillar:19,snowpine:15,snowrock:26,palm:14,sandrock:26,snowlantern:10,bronzeLamp:13,moonWillow:18};
+const solidRadius={pagodaGate:20,weaponRack:16,fireLantern:12,frostPine:15,frozenWarrior:18,iceSpire:20,thunderObelisk:18,giantSkull:24,sandArch:16,jadeLion:22,spiritPillar:14,ghostBell:20,voidBrazier:14,floatingCrystal:16,emperorBanner:10,stormTree:16,runeStone:20,stormBamboo:12,obsidianSpikes:24,lavaVent:22,charredGate:14,lanternTree:18,mossGate:14,glowShrooms:16,coralPillar:16,seaStatue:24,pearlShrine:22,tropicPalm:13,flowerRock:16,basaltColumns:23,pumice:15,rootMangrove:18,coralTemple:23,rock:26,pine:15,stone:22,tent:32,fungus:17,lantern:10,cactus:14,pillar:19,snowpine:15,snowrock:26,palm:14,sandrock:26,snowlantern:10,bronzeLamp:13,moonWillow:18};
 const wrapAngle=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 const decay=(value,dt)=>Math.max(0,value-dt);
 const spreadAngles=[-.26,0,.26];
@@ -2733,7 +2960,7 @@ function makeLevel(index, bossRetry=false) {
       gesture:0,commandOut:false,comboLeft:0,buffer:0,bufferAim:0,slashApplied:false,
       powerCharge:0,powerRush:0,rushArt:null,rushHit:new Set(),ghostTime:0},
     wolf:{...wolfStart,coastal:level.coast!=null,energyCharge:0,energyWait:0,energyRelease:0,energyDir:0,dir:-1,hp:80,max:80,step:0,moving:false,engaged:false,wait:0,pounce:0,flash:0,actorKind:"wolf",target:null,biteTarget:null,detour:0,speed:0,followDir:null},
-    shots:[],effects:[],potions:level.potions?level.potions.map(([x,y])=>keepDry(x,y,21)):
+    shots:[],effects:[],potions:level.potions?level.potions.map(([x,y,team])=>team?{...keepDry(x,y,21),team:1}:keepDry(x,y,21)):
       [potion(742,777),potion(1271,762),potion(871,427),potion(1335,465),potion(1096,551),potion(560,811)],
     uses:powers.slice(0,index).map(p=>p.limit),power:clamp(index-1,0,powers.length-1),
     notice:0,shake:0
@@ -2762,6 +2989,8 @@ function makeLevel(index, bossRetry=false) {
     const team=[[state.hero,state.wolf],...state.partners.map((p,k)=>[p,state.partnerWolves[k]])];
     team.forEach(([h,w],k)=>{h.look=looks[k]??k;w.pink=h.look>0;w.dark=h.look===2;});
   }
+  state.hawks=level.hawks?allHeroes().map((h,k)=>({x:h.x+20,y:h.y-10,alt:72,hp:hawkTuning.hp,max:hawkTuning.hp,mode:0,flash:0,dir:0,strike:0,moving:true,
+    look:heroLook(h),actorKind:"hawk",t:k*2.1,target:null,duty:0,hitWait:0})):[];
   render.setLevel(state);
   camera(true);
   buildPowers();
@@ -2834,7 +3063,7 @@ function fill(id,v){
 function updateHud(){
   const {boss,activeBoss,objectiveCount,enemies}=state;
   const hero=localHero(),wolf=localWolf();
-  label("heroHudLabel",hero.coopPartner?"נינג׳ת הגאות":"נינג׳ה");
+  label("heroHudLabel",["נינג׳ה","נינג׳ת הגאות","הנינג׳ה הלבן"][heroLook(hero)]||"נינג׳ה");
   label("wolfHudLabel",wolf.dark?"זאב שחור":wolf.pink?"זאב ורוד":"זאב");
   label("heroNum",Math.ceil(hero.hp));fill("heroFill",hero.hp/hero.max);
   $("mountBtn").hidden=!state.level.mountable;
@@ -2847,6 +3076,16 @@ function updateHud(){
   $("mountBtn").setAttribute("aria-pressed",String(!!hero.mounted));
   label("wolfNum",Math.ceil(wolf.hp));fill("wolfFill",wolf.hp/wolf.max);
   label("kiNum",Math.floor(hero.ki));fill("kiFill",hero.ki/100);
+  const hk=hawkOf(hero), showHawk=!!hk;
+  if(hudCache.get("hawkShown")!==showHawk){
+    hudCache.set("hawkShown",showHawk);
+    $("hawkMeter").style.display=$("hawkTrack").style.display=showHawk?"":"none";$("hawkBtn").hidden=!showHawk;
+  }
+  if(hk){
+    label("hawkNum",Math.ceil(Math.max(0,hk.hp)));fill("hawkFill",Math.max(0,hk.hp)/hk.max);
+    label("hawkLabel",hk.hp<=0?"נץ פצוע":hk.mode===1?"קרא לנץ":"שלח נץ");
+    $("hawkBtn").classList.toggle("active",hk.mode===1);
+  }
   const indicator=activeBoss?-1:objectiveCount;
   if(hudCache.get("indicator")!==indicator||hudCache.get("foeCount")!==enemies.length){
     hudCache.set("indicator",indicator);hudCache.set("foeCount",enemies.length);
@@ -3118,6 +3357,7 @@ function act(kind,method="key",target=null,repeat=false,h=null){
   h=h||state.hero;
   if(h.hp<=0)return;
   const w=wolfOf(h);
+  if(kind==="hawk"){commandHawk(h);return;}
   if(kind==="mount"){toggleMount(h);return;}
   if(kind==="wolfEnergy"){commandWolfEnergy(h);return;}
   if(kind==="wolf"){
@@ -3163,11 +3403,18 @@ function startBlade(h,dir){
   h.comboLeft=ninja.bladeTime+ninja.comboWindow;
   h.blade=ninja.bladeTime;h.dir=dir;h.slashApplied=false;h.buffer=0;
 }
+// Epic stages: each ninja's swords burn with fire in the ninja's own colour (bigger reach, more damage).
+const flameColors=["#ff9a2e","#ff4f8b","#6fd2ff"];
+function flameBlade(h){
+  const base=blades[h.combo];
+  if(!state.level.flame)return base;
+  return {...base,damage:Math.round(base.damage*1.5),reach:Math.round(base.reach*1.24),push:base.push+6,color:flameColors[heroLook(h)]||flameColors[0]};
+}
 function landBlade(h){
-  const blade=blades[h.combo];
+  const blade=flameBlade(h);
   h.slashApplied=true;
   move(h,h.dir,blade.lunge);
-  effect("ninjaSlash",h,blade.color,ninja.trailLife,{dir:h.dir,size:blade.reach,combo:h.combo});
+  effect("ninjaSlash",h,blade.color,ninja.trailLife,{dir:h.dir,size:blade.reach,combo:h.combo,value:state.level.flame?1:0});
   let hit=false;
   for(const e of activeEnemies()){
     const dist=length(h,e), radius=e.boss?27:0,dir=heading(h,e);
@@ -3649,6 +3896,7 @@ function update(dt){
     updateWolf(state.partnerWolves[k],p,targets,dt);
   }
   if(state.level.pressure)state.engagedCount=state.enemies.filter(e=>e.active&&e.hp>0).length;
+  for(const [k,hk] of (state.hawks||[]).entries())updateHawk(hk,allHeroes()[k],dt);
   for(const e of targets)updateEnemy(e,h,w,dt);
   separate(targets);updateShots(h,w,targets,dt);
   retain(state.potions,pickupPotion);
@@ -3673,6 +3921,7 @@ function update(dt){
     if(!state.activeBoss){
       state.activeBoss=true;
       if(state.level.late){
+        for(const [k,hk] of (state.hawks||[]).entries()){const o=allHeroes()[k];if(hk.hp<=0)Object.assign(hk,{x:o.x,y:o.y,alt:72});hk.hp=hk.max;hk.mode=0;hk.target=null;}
         h.hp=h.max;h.ki=100;h.inv=1;
         for(const q of state.partners||[]){q.hp=q.max;q.ki=100;q.inv=1;const pw=wolfOf(q);if(pw.hp<=0)Object.assign(pw,along(q,q.dir+Math.PI,36));pw.hp=pw.max;if(q.uses)q.uses=powers.map(p=>p.limit).slice(0,q.uses.length);}
         const wasDown=w.hp<=0;
@@ -3688,18 +3937,84 @@ function update(dt){
   }
   updateHud();
 }
+// ===== Hawks (epic stages): one per ninja. Not rideable; sent to dive at foes; own health; revived by potions. =====
+const hawkTuning={hp:70,acquire:440,speed:430,follow:320,damage:30,hitEvery:.62,duty:7,leash:620};
+function hawkOf(h){return state.hawks?.length?state.hawks[h?.coopPartner?h.slot:0]||null:null;}
+function reviveHawk(hk,o,part){
+  Object.assign(hk,{x:o.x,y:o.y,alt:40,hp:Math.round(hk.max*part),mode:0,target:null,flash:0});
+  effect("burst",o,"#ffe1a0",.5,{size:40,seed:7});
+}
+function commandHawk(h){
+  const hk=hawkOf(h);
+  if(!hk)return;
+  if(hk.hp<=0){note("הנץ פצוע · אסוף שיקוי כדי להחיות אותו");return;}
+  if(hk.mode===1){hk.mode=0;hk.target=null;note("הנץ חוזר אליך");updateHud();return;}
+  const target=closest(h,activeEnemies(),hawkTuning.acquire);
+  if(!target){note("אין אויב קרוב לנץ");return;}
+  hk.mode=1;hk.target=target;hk.duty=hawkTuning.duty;hk.hitWait=.2;
+  note("הנץ צולל אל "+target.name);sound("wolf");updateHud();
+}
+function updateHawk(hk,o,dt){
+  if(!o)return;
+  hk.t+=dt;hk.flash=decay(hk.flash,dt);hk.strike=decay(hk.strike,dt);hk.hitWait=decay(hk.hitWait,dt);
+  if(hk.hp<=0){hk.mode=2;hk.alt=Math.max(0,hk.alt-dt*160);hk.moving=false;return;}
+  let gx,gy,alt=74,speed=hawkTuning.follow;
+  if(hk.mode===1){
+    hk.duty-=dt;
+    if(!hk.target||hk.target.hp<=0||length(hk.target,o)>hawkTuning.leash)hk.target=closest(o,activeEnemies(),hawkTuning.acquire);
+    if(!hk.target||hk.duty<=0||o.hp<=0){hk.mode=0;hk.target=null;}
+  }
+  if(hk.mode===1){
+    const e=hk.target, d=length(hk,e);
+    // Circle the prey, then dive in for each strike.
+    const diving=hk.hitWait<=0;
+    gx=e.x+(diving?0:Math.cos(hk.t*3.2)*58);gy=e.y+(diving?0:Math.sin(hk.t*3.2)*30);
+    alt=diving?16:52;speed=hawkTuning.speed;
+    if(diving&&d<(e.boss?58:40)){
+      const flame=state.level.flame?1.2:1;
+      strike(e,Math.round(hawkTuning.damage*flame),heading(hk,e),flameColors[hk.look]||"#ffd38a",8);
+      hk.hitWait=hawkTuning.hitEvery;hk.strike=.28;
+      // A dive is risky: each strike costs a little health, more if the prey is mid-attack.
+      hk.hp=Math.max(0,hk.hp-(e.attack>0?7:3));hk.flash=.25;
+      if(hk.hp<=0){hk.target=null;note("הנץ נפצע · אסוף שיקוי כדי להחיות אותו",1.6);}
+    }
+  }else{
+    gx=o.x+Math.cos(hk.t*1.4)*64;gy=o.y+Math.sin(hk.t*1.4)*30-8;
+  }
+  const dx=gx-hk.x,dy=gy-hk.y,dist=Math.hypot(dx,dy);
+  if(dist>900){hk.x=gx;hk.y=gy;}
+  else if(dist>1){const step=Math.min(dist,speed*dt*(dist>200?1.6:1));hk.x+=dx/dist*step;hk.y+=dy/dist*step;hk.dir=Math.atan2(dy,dx);}
+  hk.alt+=(alt-hk.alt)*Math.min(1,dt*6);hk.moving=true;
+}
 function reviveCoop(dt){
   // Revival now happens with a potion: see pickupPotion.
 }
 function reviveWithPotion(p,down,helper){
   down.hp=Math.round(down.max*.5);down.inv=2.2;down.flash=0;down.vx=down.vy=0;
-  const w=wolfOf(down);
+  const w=wolfOf(down), hk=hawkOf(down);
+  if(hk&&hk.hp<=0)reviveHawk(hk,down,.5);
   if(w.hp<=0){w.hp=Math.round(w.max*.5);Object.assign(w,along(down,down.dir+Math.PI,36));w.engaged=false;w.target=null;}
   effect("burst",down,"#eaffc2",.6,{size:52,seed:2});effect("burst",p,"#b9ffe4",.46,{size:44,seed:3});sound("potion");
   note(lookNames[heroLook(down)]+" חזר/ה לחיים בזכות השיקוי!",1.8);
 }
 function pickupPotion(p){
   const team=allHeroes();
+  if(p.team){
+    // Golden team potion: whoever touches it heals and revives the whole team, wolves and hawks too.
+    const helper=team.find(x=>x.hp>0&&length(x,p)<=36);
+    if(!helper)return true;
+    for(const x of team){
+      if(x.hp<=0&&!x.gone){x.hp=Math.round(x.max*.7);x.inv=2.2;x.flash=0;x.vx=x.vy=0;effect("burst",x,"#ffe58a",.6,{size:56,seed:4});}
+      else if(x.hp>0)x.hp=x.max;
+      const w=wolfOf(x);
+      if(w.hp<=0){Object.assign(w,along(x,x.dir+Math.PI,36));w.engaged=false;w.target=null;w.biteTarget=null;w.pounce=0;}
+      w.hp=w.max;
+      const hk=hawkOf(x);if(hk){if(hk.hp<=0)reviveHawk(hk,x,1);hk.hp=hk.max;}
+    }
+    effect("burst",p,"#ffd84a",.7,{size:90,seed:6});sound("potion");
+    note("שיקוי הזהב ריפא את כל הצוות!",1.8);updateHud();
+    return false;
+  }
   if(team.length>1){
     // A living ninja who picks up a potion while a friend is down brings the nearest fallen friend back.
     const helper=team.filter(x=>x.hp>0&&length(x,p)<=33).sort((a,b)=>length(a,p)-length(b,p))[0];
@@ -3714,7 +4029,9 @@ function pickupPotion(p){
   return true;
 }
 function healPotion(p,h,w){
-  if(length(h,p)>33||(h.hp===h.max&&w.hp===w.max))return true;
+  const hk=hawkOf(h);
+  if(length(h,p)>33||(h.hp===h.max&&w.hp===w.max&&(!hk||hk.hp===hk.max)))return true;
+  if(hk){if(hk.hp<=0)reviveHawk(hk,h,.6);else hk.hp=Math.min(hk.max,hk.hp+30);}
   const down=w.hp<=0;
   if(state.level.coast!=null&&h.mounted&&h.hp===h.max)return true;
   h.hp=Math.min(h.max,h.hp+(state.level.late?40:31));if(!h.mounted)w.hp=Math.min(w.max,w.hp+32);
@@ -3939,7 +4256,7 @@ const roomMessages={
   nolib:"רכיב החיבור לא נטען. בדוק חיבור לאינטרנט ורענן את הדף.",
   lost:"החיבור לשחקן השני אבד. אפשר לפתוח חדר חדש."
 };
-const coopActions=["blade","orb","dash","wolf","special","wolfEnergy","mount"];
+const coopActions=["blade","orb","dash","wolf","special","wolfEnergy","mount","hawk"];
 const coopRepeat=["blade","orb","dash"];
 let coop=null, roomBusy=false, roomNotice="";
 
@@ -3947,7 +4264,7 @@ let coop=null, roomBusy=false, roomNotice="";
 // The free PeerJS server only introduces the two devices; game data then flows directly between them.
 const peerPrefix="ninja-valley-room-";
 // Every device in a room must run the same version; bump this on every upload.
-const GAME_VERSION="v29";
+const GAME_VERSION="v30";
 // One fixed home room: the host opens it and everyone else joins it with one tap, no code needed.
 const HOME_ROOM="SHMUEL-HOME";
 const alphabetCode="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -4190,6 +4507,8 @@ const effectFields="kind x y color life max size dir seed value combo to".split(
 const shotFields="x y dir color life radius enemy wolf speed".split(" ");
 const hazardFields="x y t max r damage color".split(" ");
 const positionFields=["x","y"];
+const potionFields=["x","y","team"];
+const hawkFields="x y alt hp max mode flash dir strike moving".split(" ");
 // On the guest, its own ninja's movement is simulated locally; these come from the host only for the other actors.
 const ownMotion=new Set(["x","y","dir","step","moving","runSpeed","face","faceSide","dash","blade","slashApplied"]);
 function netFields(actor,fields){
@@ -4208,10 +4527,11 @@ function makeCoopFrame(room){
     netFields(state.hero,heroFields),state.partners.map(p=>netFields(p,heroFields)),
     netFields(state.wolf,wolfFields),state.partnerWolves.map(w=>netFields(w,wolfFields)),
     // Every foe that is alive or still fading, tagged with its index (later stages have 40+ foes).
-    state.fighters.map((e,i)=>e.hp>0||e.fade>.02?[i,...netFields(e,foeFields)]:null).filter(Boolean).slice(0,70),netList(state.potions,positionFields,35),
+    state.fighters.map((e,i)=>e.hp>0||e.fade>.02?[i,...netFields(e,foeFields)]:null).filter(Boolean).slice(0,70),netList(state.potions,potionFields,35),
     netList(state.effects.filter(e=>e.kind!=="dust"),effectFields,26),
     netList(state.shots,shotFields,28),netList(state.hazards,hazardFields,22),
-    room.frameNo=(room.frameNo||0)+1
+    room.frameNo=(room.frameNo||0)+1,
+    netList(state.hawks||[],hawkFields,3)
   ];
 }
 function copyNet(actor,values,fields,tween=false,skip=null){
@@ -4258,15 +4578,16 @@ function readCoopFrame(frame,room){
   }
   // Foes the host no longer sends are gone there: remove them here too.
   for(let i=0;i<state.fighters.length;i++){const e=state.fighters[i];if(!seen.has(i)&&(e.hp>0||e.fade>0)){e.hp=0;e.fade=0;}}
-  state.potions=readNetList(frame[9],positionFields,35);
+  state.potions=readNetList(frame[9],potionFields,35);
   state.effects=readNetList(frame[10],effectFields,26);
   state.shots=readNetList(frame[11],shotFields,28);
   state.hazards=readNetList(frame[12],hazardFields,22);
+  if(Array.isArray(frame[14]))for(const [k,hk] of (state.hawks||[]).entries())copyNet(hk,frame[14][k],hawkFields,room.hasFrame);
   // Measure how often frames arrive, so other actors can be played back smoothly between them.
   const now=performance.now();
   if(room.lastFrameAt){const gap=clamp(now-room.lastFrameAt,40,900);room.frameGap=room.frameGap?room.frameGap*.8+gap*.2:gap;}
   room.lastFrameAt=now;
-  for(const actor of [state.hero,state.wolf,...state.partnerWolves,...state.partners.filter(p=>p!==own),...state.fighters])startTween(actor);
+  for(const actor of [state.hero,state.wolf,...state.partnerWolves,...state.partners.filter(p=>p!==own),...state.fighters,...(state.hawks||[])])startTween(actor);
   if(!room.hasFrame)camera(true);
   room.hasFrame=true;
   if(mode==="play"&&(frame[0]==="won"||frame[0]==="lost"))finish(frame[0]==="won");
@@ -4339,7 +4660,7 @@ function followCoopFrame(dt){
   for(const e of state.fighters){if(e.white>0)e.white=decay(e.white,dt);if(e.flash>0)e.flash=decay(e.flash,dt);}
   const gap=(coop?.frameGap||300)/1000;
   const own=localHero();
-  for(const actor of [state.hero,state.wolf,...state.partnerWolves,...state.partners.filter(p=>p!==own),...state.fighters]){
+  for(const actor of [state.hero,state.wolf,...state.partnerWolves,...state.partners.filter(p=>p!==own),...state.fighters,...(state.hawks||[])]){
     if(!actor||actor.net_x==null||actor.tw==null)continue;
     actor.tw=Math.min(1.7,actor.tw+dt/gap);
     const t=Math.min(actor.tw,1), over=Math.max(0,actor.tw-1)*.85;
