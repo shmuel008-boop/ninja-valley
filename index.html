@@ -4,6 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#192b22">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="נינג׳ת העמק">
   <meta name="description" content="משחק פעולה מצויר עם שתי חרבות, כדורי אנרגיה וזאב מלווה.">
   <title>נינג׳ת העמק</title>
   <style>
@@ -36,12 +42,15 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
   min-width:128px;gap:2px;padding:7px 10px 8px;background:#172720e8;border-right:2px solid #dbae64;border-radius:4px;box-shadow:0 5px 16px #19342180}
 .objective small {font-size:10px;color:#e4c88c}
 .objective strong {font-size:13px}
-#map {display:block;margin-top:5px;width:96px;height:54px;border:1px solid #d3ad625c;border-radius:2px}
+#map {position:absolute;top:calc(max(19px,env(safe-area-inset-top)) + 58px);right:max(15px,env(safe-area-inset-right));width:190px;height:111px;
+  border:1px solid #f3dca04d;border-radius:8px;background:#0b16104d;box-shadow:0 4px 14px #0003;cursor:pointer;pointer-events:auto;transition:width .2s,height .2s}
+#map.big {width:300px;height:175px}
+.full-btn {position:absolute;top:151px;right:60px;width:35px;height:33px;border:1px solid var(--border);border-radius:4px;background:#1a2c22e5;color:#fae9bf;font-size:19px;line-height:1;padding:0}
 .boss {position:absolute;top:17px;left:50%;transform:translateX(-50%);width:min(315px,34vw);text-align:center}
 .boss strong {font-size:14px}
 .boss .track {height:11px;margin-top:5px}
 #bossFill {background:linear-gradient(#f5a171,#a1353a)}
-#pause {position:absolute;top:151px;right:17px;width:35px;height:33px;border:1px solid var(--border);border-radius:4px;background:#1a2c22e5}
+#pause {position:absolute;top:calc(max(19px,env(safe-area-inset-top)) + 178px);right:17px;width:35px;height:33px;border:1px solid var(--border);border-radius:4px;background:#1a2c22e5}
 #notice {position:absolute;left:50%;top:24%;transform:translateX(-50%);font-weight:850;width:max-content;max-width:calc(100% - 22px);text-align:center;padding:0 10px;
   font-size:clamp(12px,2.7vw,17px);background:#1a2b21dc;border-radius:4px;line-height:2}
 #notice:empty {display:none}
@@ -117,12 +126,13 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
   .status,.objective {top:max(8px,env(safe-area-inset-top))}
   .status {left:7px}
   .objective {right:8px;min-width:91px;padding:4px 6px}
-  #map {width:72px;height:41px}
+  #map {top:calc(max(8px,env(safe-area-inset-top)) + 44px);right:8px;width:140px;height:82px}
+  #map.big {width:230px;height:134px}
   .emblem {width:34px;height:49px;font-size:21px}
   .meters {padding:4px 6px}
   .meters label {font-size:9px}
   .track {height:6px}
-  #pause {top:112px;right:9px}
+  #pause {top:calc(max(8px,env(safe-area-inset-top)) + 134px);right:9px}
   .boss {top:115px;width:50vw}
   #notice {top:max(151px,27%)}
 }
@@ -135,6 +145,8 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
   .instructions {margin-top:6px}
 }
 
+.full-btn {top:calc(max(19px,env(safe-area-inset-top)) + 178px)}
+@media (pointer:coarse),(max-width:720px){.full-btn {top:calc(max(8px,env(safe-area-inset-top)) + 134px);right:52px}}
 #pause span {display:block;width:10px;height:12px;margin:auto;border-inline:3px solid #fae9bf}
   </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -156,12 +168,13 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
       <small id="coopLinkState" hidden>ממתינים לחיבור מחדש…</small>
       <small id="region"></small>
       <strong id="objective"></strong>
-      <canvas id="map" width="168" height="96" aria-label="מפת הזירה"></canvas>
     </div>
+    <canvas id="map" width="336" height="196" aria-label="מפת הזירה – לחיצה מגדילה או מקטינה"></canvas>
     <div id="boss" class="boss" hidden>
       <strong id="bossName"></strong><div class="track"><i id="bossFill"></i></div>
     </div>
     <button type="button" id="pause" aria-label="השהיה"><span aria-hidden="true"></span></button>
+    <button type="button" id="fullBtn" class="full-btn" aria-label="מסך מלא">⛶</button>
     <div id="notice" role="status"></div>
     <div id="hints" class="hints">חצים / WASD לתנועה <span>·</span> J חרבות <span>·</span> K קאמהאמה <span>·</span> רווח התחמקות</div>
     <div class="joystick" id="joystick" aria-hidden="true"><i id="stick"></i></div>
@@ -1814,7 +1827,7 @@ class Painter {
       this.tufts=terrainArt(land,this.grass,state.level,this.islandTextures[state.level.coast]);this.layout=state.level.layout;this.grassTime=null;
       this.coastal=state.level.coast!=null;
       this.miniature=document.createElement("canvas");
-      this.miniature.width=this.map.width;this.miniature.height=this.map.height;
+      this.miniature.width=this.map.width;this.miniature.height=this.map.height;  // 336×196: crisp on phones
       this.miniature.getContext("2d").drawImage(this.land,0,0,this.map.width,this.map.height);
     }
   }
@@ -2419,26 +2432,37 @@ class Painter {
     g.beginPath();g.moveTo(x-7,y-6);g.lineTo(x+7,y-6);g.lineTo(x,y+3);g.closePath();
     g.fillStyle="#f5d490";g.fill();g.strokeStyle="#493525";g.lineWidth=1.5;g.stroke();
   }
-  mapMark(p,color,r){
-    ell(this.m,p.x/W*this.map.width,p.y/H*this.map.height,r,r,color);
+  mapMark(p,color,r,ring=null){
+    // Marks scale with the map's resolution and get a dark outline so they read on any ground.
+    const k=this.map.width/168, x=p.x/W*this.map.width, y=p.y/H*this.map.height, g=this.m;
+    g.beginPath();g.arc(x,y,r*k,0,TAU);g.fillStyle=color;g.fill();
+    g.lineWidth=(ring?1.6:1)*k;g.strokeStyle=ring||"#0d1a12cc";g.stroke();
   }
-  minimap(state) {
-    const g=this.m,w=this.map.width,h=this.map.height;
-    g.setTransform(1,0,0,1,0,0);g.fillStyle="#244131";g.fillRect(0,0,w,h);
-    g.globalAlpha=.65;g.drawImage(this.miniature,0,0);g.globalAlpha=1;
-    for(const p of state.potions)this.mapMark(p,"#cbbbf2",1.4);
-    for(const e of state.enemies)if(e.hp>0)this.mapMark(e,e.active?"#ffba84":"#b95543",2);
-    if(state.activeBoss)for(const b of state.bosses)if(b.hp>0)ell(g,b.x/W*w,b.y/H*h,5,5,"#b7443c",0,"#ffe2a3");
-    if(state.wolf.hp>0)this.mapMark(state.wolf,"#edcb83",2.4);
-    if(state.wolf.target?.hp>0)this.mapMark(state.wolf.target,"#fbe4af",3.5);
+  minimap(state,left,top,right,bottom) {
+    const g=this.m,w=this.map.width,h=this.map.height,k=w/168;
+    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);
+    // See-through: a faint copy of the terrain, so the map does not hide the battlefield behind it.
+    g.globalAlpha=.42;g.drawImage(this.miniature,0,0,w,h);g.globalAlpha=1;
+    g.fillStyle="#08120c40";g.fillRect(0,0,w,h);
+    if(right>left){
+      g.strokeStyle="#fff6d8aa";g.lineWidth=1.2*k;g.setLineDash([4*k,3*k]);
+      g.strokeRect(left/W*w,top/H*h,(right-left)/W*w,(bottom-top)/H*h);g.setLineDash([]);
+    }
+    for(const p of state.potions)this.mapMark(p,"#d9c8ff",1.8);
+    for(const e of state.enemies)if(e.hp>0)this.mapMark(e,e.active?"#ff8f5a":"#c0503f",e.active?2.4:1.9);
+    if(state.activeBoss)for(const b of state.bosses)if(b.hp>0){
+      const pulse=1+.18*Math.sin(performance.now()/180);
+      this.mapMark(b,"#e0443a",5.2*pulse,"#ffe2a3");
+    }
+    if(state.wolf.hp>0&&!state.hero.mounted)this.mapMark(state.wolf,"#f1d48e",2.4);
+    if(state.wolf.target?.hp>0)this.mapMark(state.wolf.target,"#fbe4af",3.2,"#5a3a1a");
     for(const [k,p] of (state.partners||[]).entries()){
       const pw=state.partnerWolves[k];
-      this.mapMark(p,"#382137",4.5);
       const lk=lookOf(p);
-      this.mapMark(p,lk===2?"#ffffff":lk===1?"#ffc0df":"#9fe6ff",3.3);
-      if(pw.hp>0)this.mapMark(pw,lk===2?"#3a3a44":lk===1?"#f79dc7":"#f1f1f1",2.4);
+      if(pw.hp>0&&!p.mounted)this.mapMark(pw,lk===2?"#3a3a44":lk===1?"#f79dc7":"#f1f1f1",2.4);
+      if(p.hp>0)this.mapMark(p,lk===2?"#ffffff":lk===1?"#ff9fd0":"#9fe6ff",3.9,"#1b1020");
     }
-    this.mapMark(state.hero,"#28372d",4.4);this.mapMark(state.hero,"#fff3b9",3.3);
+    if(state.hero.hp>0)this.mapMark(state.hero,lookOf(state.hero)===2?"#ffffff":lookOf(state.hero)===1?"#ff9fd0":"#fff3b9",3.9,"#1b1020");
   }
   draw(state,cam,time) {
     this.dt=this.lastTime===undefined?0:clamp(time-this.lastTime,0,.05);this.lastTime=time;
@@ -2518,7 +2542,7 @@ class Painter {
     this.weather(g,state.level,left,top,right,bottom,time);
     g.globalAlpha=1;
     if(state.comboHits>=3&&state.comboTimer>0)this.comboBadge(g,state);
-    this.minimap(state);
+    this.minimap(state,left,top,right,bottom);
   }
 }
 return { Painter, enemyStrikeDuration };
@@ -3923,7 +3947,7 @@ let coop=null, roomBusy=false, roomNotice="";
 // The free PeerJS server only introduces the two devices; game data then flows directly between them.
 const peerPrefix="ninja-valley-room-";
 // Every device in a room must run the same version; bump this on every upload.
-const GAME_VERSION="v28";
+const GAME_VERSION="v29";
 // One fixed home room: the host opens it and everyone else joins it with one tap, no code needed.
 const HOME_ROOM="SHMUEL-HOME";
 const alphabetCode="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -4507,6 +4531,49 @@ $("coopClose").addEventListener("click",()=>roomDialog.close());
 roomDialog.addEventListener("close",()=>{if(mode==="play")canvas.focus({preventScroll:true});});
 
 $("pause").addEventListener("click",pause);
+$("map").addEventListener("click",()=>{
+  const big=$("map").classList.toggle("big");
+  try{localStorage.setItem("ninja-valley-bigmap",big?"1":"0");}catch{}
+});
+try{if(localStorage.getItem("ninja-valley-bigmap")==="1")$("map").classList.add("big");}catch{}
+// ===== Full screen =====
+const fsElement=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const fsAvailable=!!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen);
+const standalone=matchMedia("(display-mode: standalone),(display-mode: fullscreen)").matches||navigator.standalone===true;
+async function toggleFullscreen(){
+  try{
+    if(fsElement()){await (document.exitFullscreen||document.webkitExitFullscreen).call(document);return;}
+    if(!fsAvailable){note("במכשיר הזה: בדפדפן לחצו \"שיתוף\" ← \"הוסף למסך הבית\", ופתחו את המשחק מהאייקון",4.5);return;}
+    const el=document.documentElement;
+    await (el.requestFullscreen||el.webkitRequestFullscreen).call(el,{navigationUI:"hide"});
+    try{await screen.orientation?.lock?.("landscape");}catch{}
+  }catch{}
+}
+function syncFullButton(){
+  const on=!!fsElement();
+  $("fullBtn").textContent=on?"✕":"⛶";
+  $("fullBtn").setAttribute("aria-label",on?"יציאה ממסך מלא":"מסך מלא");
+  $("fullBtn").hidden=standalone&&!fsAvailable;
+  const menuFull=document.getElementById("menuFull");
+  if(menuFull){menuFull.textContent=on?"יציאה ממסך מלא":"מסך מלא";menuFull.hidden=standalone&&!fsAvailable;}
+}
+$("fullBtn").addEventListener("click",toggleFullscreen);
+document.addEventListener("fullscreenchange",syncFullButton);
+document.addEventListener("webkitfullscreenchange",syncFullButton);
+{
+  const b=document.createElement("button");
+  b.id="menuFull";b.type="button";b.className="secondary";b.textContent="מסך מלא";
+  b.addEventListener("click",toggleFullscreen);
+  $("saveButton").after(b);
+}
+syncFullButton();
+// ===== Back button guard: "back" no longer throws you out of the game =====
+try{history.replaceState({nv:"base"},"");history.pushState({nv:"game"},"");}catch{}
+addEventListener("popstate",()=>{
+  try{history.pushState({nv:"game"},"");}catch{}
+  if(mode==="play"){pause();note("כדי לצאת מהמשחק השתמשו בתפריט",2.5);}
+  else note("כדי לצאת מהמשחק סגרו את הלשונית או השתמשו בתפריט",2.5);
+});
 $("primary").addEventListener("click",()=>{
   unlockAudio();
   if(mode==="paused"){resume();return;}
@@ -4525,7 +4592,7 @@ $("secondary").addEventListener("click",()=>{
   if(coop){leaveRoom();return;}
   selectedStage=unlocked;makeLevel(selectedStage);showMenu();
 });
-window.addEventListener("resize",()=>{render.resize();camera(true);});
+window.addEventListener("resize",()=>{render.resize();if(state)camera(true);});
 
 await render.load();
 makeLevel(selectedStage);showMenu();$("primary").disabled=false;
