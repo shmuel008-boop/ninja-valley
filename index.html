@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" id="viewportMeta" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#192b22">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -4371,7 +4371,7 @@ let coop=null, roomBusy=false, roomNotice="";
 // The free PeerJS server only introduces the two devices; game data then flows directly between them.
 const peerPrefix="ninja-valley-room-";
 // Every device in a room must run the same version; bump this on every upload.
-const GAME_VERSION="v33";
+const GAME_VERSION="v34";
 // One fixed home room: the host opens it and everyone else joins it with one tap, no code needed.
 const HOME_ROOM="SHMUEL-HOME";
 const alphabetCode="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -5115,6 +5115,28 @@ requestAnimationFrame(function frame(now){
   requestAnimationFrame(frame);
 });
 })().catch(console.error);
+</script>
+<script>
+// Two-finger play on a phone must never zoom the page. Movement and buttons use pointer events,
+// so cancelling the browser's pinch gesture does not change how the game plays.
+(()=>{
+  const stop=e=>{if(e.cancelable)e.preventDefault();};
+  for(const t of ["gesturestart","gesturechange","gestureend"])document.addEventListener(t,stop,{passive:false});
+  document.addEventListener("touchmove",e=>{if(e.touches.length>1)stop(e);},{passive:false});
+  // If the page still ended up zoomed in, snap it back to normal size by itself (no refresh needed).
+  const meta=document.getElementById("viewportMeta"), base=meta.content;
+  let fixing=false;
+  function unzoom(){
+    const vv=window.visualViewport;
+    if(!vv||vv.scale<=1.02||fixing)return;
+    fixing=true;
+    meta.content=base.replace("maximum-scale=1","maximum-scale=1.0001");
+    requestAnimationFrame(()=>{meta.content=base;window.scrollTo(0,0);setTimeout(()=>{fixing=false;},300);});
+  }
+  window.visualViewport?.addEventListener("resize",unzoom);
+  window.visualViewport?.addEventListener("scroll",unzoom);
+  setInterval(unzoom,1000);
+})();
 </script>
 </body>
 </html>
