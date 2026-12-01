@@ -129,6 +129,9 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
   padding:clamp(16px,4vw,26px);border:1px solid var(--gold);border-radius:8px;
   background:#20362a;color:var(--paper);box-shadow:0 12px 40px #0c1a0eaa;text-align:right}
 .settings-dialog::backdrop {background:#0b1a14bf}
+.settings-dialog .option-row {margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid #efd28b40}
+.settings-dialog .option-row button {width:100%}
+.settings-dialog .option-row small {display:block;margin-top:5px;font-size:11px;color:#d6c49a;line-height:1.4}
 .settings-dialog h2 {margin:0 0 7px;font-size:23px}
 .settings-dialog p {line-height:1.45;margin:0 0 12px}
 .settings-dialog label {display:block;font-weight:700}
@@ -205,7 +208,7 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
     <button type="button" id="pause" aria-label="השהיה"><span aria-hidden="true"></span></button>
     <button type="button" id="fullBtn" class="full-btn" aria-label="מסך מלא">⛶</button>
     <div id="notice" role="status"></div>
-    <div id="hints" class="hints">חצים / WASD לתנועה <span>·</span> J חרבות (5 ברצף = מכת אש) <span>·</span> K קאמהאמה <span>·</span> L אש <span>·</span> H כוח <span>·</span> רווח התחמקות</div>
+    <div id="hints" class="hints">חצים / WASD לתנועה <span>·</span> J חרבות (6 ברצף = מכת אש) <span>·</span> K קאמהאמה <span>·</span> L אש <span>·</span> H כוח <span>·</span> רווח התחמקות</div>
     <div class="joystick" id="joystick" aria-hidden="true"><i id="stick"></i></div>
     <nav class="actions" aria-label="פעולות קרב">
       <button id="wolfBtn" class="quiet" data-action="wolf" type="button" aria-pressed="false"><b>♞</b><span id="wolfMode">שלח זאב</span><kbd>Q</kbd></button>
@@ -242,7 +245,7 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
         <button class="secondary" type="button" id="saveButton" hidden>קוד שמירה</button>
         <button class="secondary" type="button" id="musicToggle" aria-label="מוזיקת רקע" aria-pressed="true"><span aria-hidden="true">♫</span>מוזיקה <span id="musicState" aria-hidden="true">פועלת</span></button>
       </div>
-      <p class="settings-status" id="settingsStatus" role="status" hidden>בחירה חופשית פעילה. לחץ שוב על הגדרות כדי לבטל.</p>
+      <p class="settings-status" id="settingsStatus" role="status" hidden>בחירה חופשית פעילה. אפשר לבטל אותה בהגדרות.</p>
       <p class="instructions">בטלפון · ג׳ויסטיק משמאל ופעולות מימין<br>במחשב · Q או «שלח זאב» שולח את הזאב לאויב הקרוב. לחיצה נוספת מחזירה אותו. E מפעיל מתקפה מיוחדת.</p>
     </article>
   </section>
@@ -250,14 +253,21 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
 <dialog id="settingsDialog" class="settings-dialog" aria-labelledby="settingsTitle" aria-describedby="settingsDescription">
   <form id="settingsForm" autocomplete="off">
     <h2 id="settingsTitle">הגדרות</h2>
-    <p id="settingsDescription">הזן את הקוד כדי לבחור כל שלב במשחק.</p>
-    <label for="settingsPin">קוד בן 7 ספרות</label>
-    <input id="settingsPin" type="password" dir="ltr" inputmode="numeric" autocomplete="off"
-      maxlength="7" required autofocus aria-describedby="settingsError">
-    <p id="settingsError" role="alert"></p>
+    <div class="option-row">
+      <button id="slamToggle" class="secondary" type="button" aria-pressed="false">🔥 מכת אש חזקה: כבויה</button>
+      <small id="slamInfo"></small>
+    </div>
+    <div id="pinPart">
+      <p id="settingsDescription">הזן את הקוד כדי לבחור כל שלב במשחק.</p>
+      <label for="settingsPin">קוד בן 7 ספרות</label>
+      <input id="settingsPin" type="password" dir="ltr" inputmode="numeric" autocomplete="off"
+        maxlength="7" aria-describedby="settingsError">
+      <p id="settingsError" role="alert"></p>
+    </div>
     <div class="menu-buttons">
       <button id="settingsSubmit" class="primary" type="submit">פתח את כל השלבים</button>
-      <button id="settingsCancel" class="secondary" type="button">ביטול</button>
+      <button id="freeOff" class="secondary" type="button" hidden>בטל בחירה חופשית</button>
+      <button id="settingsCancel" class="secondary" type="button">סגור</button>
     </div>
   </form>
 </dialog>
@@ -3676,7 +3686,12 @@ function updateAlly(e,dt){
   }
 }
 // ===== Fire from the sky (sword finisher, fire shots): a burning rock falls, then hits everything around it. =====
-const fireTuning={wait:4, meteorFall:.5, slamRadius:150, slamDamage:70, rockDamage:55, rockRadius:58, chainFor:5};
+const fireTuning={wait:4, meteorFall:.5, slamRadius:150, slamDamage:70, rockDamage:55, rockRadius:58};
+// Sword finisher: normally 6 strikes in a row and one fire rock; the "strong" setting brings back 5 strikes and 5 rocks.
+const slamKey="ninja-valley-strong-slam";
+let strongSlam=false;
+try{strongSlam=localStorage.getItem(slamKey)==="1";}catch{}
+const slamChain=()=>strongSlam?5:6, slamRocks=()=>strongSlam?5:1;
 function later(t,run){state.timed?.push({t,run});}
 function dropMeteor(x,y,delay,damage,radius,color="#ff7a2a"){
   later(delay,()=>{
@@ -3704,8 +3719,8 @@ function groundSlam(h){
     const d=length(h,e);
     if(d<fireTuning.slamRadius+(e.boss?27:0))strike(e,Math.round(fireTuning.slamDamage*flame),heading(h,e),color,30);
   }
-  const prey=targetsNear(h,5,380);
-  for(let k=0;k<5;k++){
+  const rocks=slamRocks(), prey=targetsNear(h,rocks,380);
+  for(let k=0;k<rocks;k++){
     const e=prey[k%Math.max(1,prey.length)], spot=e?{x:e.x,y:e.y}:along(h,h.dir+(k-2)*.7,120+k*25);
     dropMeteor(spot.x+(prey.length<=k&&e?(k*37%60-30):0),spot.y,.12+k*.11,Math.round(fireTuning.rockDamage*(state.level.flame?1.3:1)),fireTuning.rockRadius);
   }
@@ -3861,7 +3876,7 @@ function startBlade(h,dir){
   // Count strikes in a row; the fifth one becomes the ground slam.
   h.chain=(h.comboLeft>0?(h.chain||0):0)+1;
   h.combo=h.comboLeft>0?(h.combo+1)%3:0;
-  if(h.chain>=fireTuning.chainFor){h.chain=0;h.slamNext=true;h.combo=2;}
+  if(h.chain>=slamChain()){h.chain=0;h.slamNext=true;h.combo=2;}
   h.comboLeft=ninja.bladeTime+ninja.comboWindow;
   h.blade=ninja.bladeTime;h.dir=dir;h.slashApplied=false;h.buffer=0;
 }
@@ -4707,10 +4722,23 @@ function resetPinError(){
   settingsPin.removeAttribute("aria-invalid");
 }
 $("settings").addEventListener("click",()=>{
-  if(freeSelection){setFreeSelection(false);return;}
   settingsPin.value="";
   resetPinError();
+  // The game options are open to everyone; the stage code is asked only while free selection is off.
+  $("pinPart").hidden=freeSelection;settingsSubmit.hidden=freeSelection;$("freeOff").hidden=!freeSelection;
+  syncSlamToggle();
   settingsDialog.showModal();
+});
+$("freeOff").addEventListener("click",()=>{settingsDialog.close();setFreeSelection(false);});
+function syncSlamToggle(){
+  $("slamToggle").textContent=strongSlam?"🔥 מכת אש חזקה: פועלת":"🔥 מכת אש חזקה: כבויה";
+  $("slamToggle").setAttribute("aria-pressed",String(strongSlam));
+  $("slamInfo").textContent=strongSlam?"5 מכות חרב ברצף ← מכה ברצפה ו-5 סלעי אש מהשמיים.":"6 מכות חרב ברצף ← מכה ברצפה וסלע אש אחד מהשמיים.";
+}
+$("slamToggle").addEventListener("click",()=>{
+  strongSlam=!strongSlam;
+  try{localStorage.setItem(slamKey,strongSlam?"1":"0");}catch{}
+  syncSlamToggle();
 });
 $("settingsCancel").addEventListener("click",()=>settingsDialog.close());
 settingsDialog.addEventListener("close",()=>{
@@ -4722,6 +4750,7 @@ settingsDialog.addEventListener("close",()=>{
 settingsPin.addEventListener("input",resetPinError);
 $("settingsForm").addEventListener("submit",async event=>{
   event.preventDefault();
+  if(freeSelection)return;
   const code=settingsPin.value;
   const attempt=++pinAttempt;
   let valid=false;
@@ -4779,7 +4808,7 @@ let coop=null, roomBusy=false, roomNotice="";
 // The free PeerJS server only introduces the two devices; game data then flows directly between them.
 const peerPrefix="ninja-valley-room-";
 // Every device in a room must run the same version; bump this on every upload.
-const GAME_VERSION="v38";
+const GAME_VERSION="v39";
 // One fixed home room: the host opens it and everyone else joins it with one tap, no code needed.
 const HOME_ROOM="SHMUEL-HOME";
 const alphabetCode="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
