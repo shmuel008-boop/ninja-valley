@@ -94,6 +94,12 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
 .subtitle {margin:9px 0 2px;color:#dcbf80;font-size:12px;font-weight:800}
 .panel h1 {font-size:clamp(27px,6vw,48px);line-height:1.1;margin:0 0 10px;text-shadow:0 3px #121916}
 #description {margin:8px auto 13px;font-size:clamp(12px,2.9vw,15px);line-height:1.55}
+.solo-picks {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 8px}
+.solo-picks[hidden] {display:none}
+.solo-picks .pick {display:flex;align-items:center;justify-content:center;gap:6px;padding:4px;border-radius:9px;border:2px solid #ffffff2a;background:#ffffff10;color:inherit;font:inherit;font-size:12px;font-weight:800;cursor:pointer;line-height:1.15}
+.solo-picks .pick .face {flex:none;display:block;width:44px;height:44px;background-size:400%;background-position:0 0;background-repeat:no-repeat}
+.solo-picks .pick small {display:block;font-size:10px;font-weight:600;color:#d6c49a}
+.solo-picks .pick.mine {border-color:#ffd36b;background:#ffd36b2a;color:#ffe3a0}
 .worlds {display:flex;gap:5px;margin:0 0 6px}
 .worlds:empty {display:none}
 .worlds button {flex:1;padding:7px 3px;font-size:12px;font-weight:800;background:#1a2f24;border:1px solid #efd28b57;border-radius:5px;line-height:1.2}
@@ -221,6 +227,11 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
       <p id="subtitle" class="subtitle">עמק הרוחות</p>
       <h1 id="heading">נינג׳ת העמק</h1>
       <p id="description">הגן על העמק עם שתי חרבות, כדורי אנרגיה וזאב שנלחם לצידך.</p>
+      <div id="soloPicks" class="solo-picks" role="group" aria-label="בחירת דמות" hidden>
+        <button type="button" class="pick" data-look="0"><i class="face" style="background-image:url(chars-ninja-front.webp);background-size:500%"></i><span>הנינג׳ה<small>סופת קרח</small></span></button>
+        <button type="button" class="pick" data-look="1"><i class="face" style="background-image:url(chars-female.webp)"></i><span>נינג׳ת הגאות<small>הקסמה</small></span></button>
+        <button type="button" class="pick" data-look="2"><i class="face" style="background-image:url(chars-white.webp)"></i><span>הנינג׳ה הלבן<small>מגנים</small></span></button>
+      </div>
       <div id="worlds" class="worlds"></div>
       <div id="chapters" class="chapters"></div>
       <div class="menu-buttons">
@@ -3256,6 +3267,10 @@ function makeLevel(index, bossRetry=false) {
     const looks=coop?.looks||[0,1,2];
     const team=[[state.hero,state.wolf],...state.partners.map((p,k)=>[p,state.partnerWolves[k]])];
     team.forEach(([h,w],k)=>{h.look=looks[k]??k;w.pink=h.look>0;w.dark=h.look===2;});
+  }else{
+    // Alone: the ninja picked in the menu, with her own wolf.
+    const look=typeof soloLook==="number"?soloLook:0;
+    state.hero.look=look;state.wolf.pink=look>0;state.wolf.dark=look===2;
   }
   state.hawks=level.hawks?allHeroes().map((h,k)=>({x:h.x+20,y:h.y-10,alt:72,hp:Math.round(hawkTuning.hp*(allyUp?4/3:1)),max:Math.round(hawkTuning.hp*(allyUp?4/3:1)),mode:0,flash:0,dir:0,strike:0,moving:true,
     look:heroLook(h),actorKind:"hawk",t:k*2.1,target:null,duty:0,hitWait:0})):[];
@@ -4514,6 +4529,15 @@ const worlds=[
   {name:"המערכה האחרונה",from:24,to:34}
 ];
 let menuWorld=null, lastMenuStage=null;
+// Playing alone: the player picks one of the three ninjas (kept for next time).
+const soloLookKey="ninja-valley-solo-look";
+let soloLook=0;
+try{soloLook=clamp(Number(localStorage.getItem(soloLookKey))||0,0,2);}catch{}
+for(const b of document.querySelectorAll("#soloPicks .pick"))b.addEventListener("click",()=>{
+  soloLook=Number(b.dataset.look);
+  try{localStorage.setItem(soloLookKey,String(soloLook));}catch{}
+  makeLevel(selectedStage);showMenu();
+});
 function worldOf(i){return Math.max(0,worlds.findIndex(w=>i>=w.from&&i<=w.to));}
 function menuPanel({subtitle,title,description,primary,secondary="",chapters=false}){
   $("subtitle").textContent=subtitle;$("heading").textContent=title;$("description").textContent=description;
@@ -4525,6 +4549,8 @@ function menuPanel({subtitle,title,description,primary,secondary="",chapters=fal
   $("settingsStatus").hidden=!chapters||!freeSelection;
   $("coopButton").hidden=!chapters;
   $("saveButton").hidden=!chapters;
+  $("soloPicks").hidden=!chapters;
+  for(const b of document.querySelectorAll("#soloPicks .pick"))b.classList.toggle("mine",Number(b.dataset.look)===soloLook);
   const list=$("chapters");list.replaceChildren();
   const tabs=$("worlds");tabs.replaceChildren();
   if(chapters){
@@ -4753,7 +4779,7 @@ let coop=null, roomBusy=false, roomNotice="";
 // The free PeerJS server only introduces the two devices; game data then flows directly between them.
 const peerPrefix="ninja-valley-room-";
 // Every device in a room must run the same version; bump this on every upload.
-const GAME_VERSION="v37";
+const GAME_VERSION="v38";
 // One fixed home room: the host opens it and everyone else joins it with one tap, no code needed.
 const HOME_ROOM="SHMUEL-HOME";
 const alphabetCode="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
