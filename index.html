@@ -37,6 +37,16 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
 .track i {display:block;width:100%;height:100%;background:linear-gradient(#cfe8a1,#67a954);transition:width .15s}
 .meters .track + label {margin-top:4px}
 #wolfFill {background:linear-gradient(#efd993,#c39352)}
+/* Teammates' health (co-op): one compact row per other player, under your own bars. */
+.team {margin-top:6px;padding-top:5px;border-top:1px solid #cfac6b55}
+.team .mate + .mate {margin-top:4px}
+.team label {font-size:9.5px!important;margin:0 0 1px!important}
+.team .mate.down label span:first-child::after {content:" · נפל";color:#ff9c8a}
+.team .mate.gone {opacity:.55}
+.team .mate.gone label span:first-child::after {content:" · התנתק";color:#ffcf8a}
+.team .track {height:6px}
+.team .track.w {height:3px;margin-top:1px;border-width:0;padding:0}
+.team .track.w i {background:linear-gradient(#efd993,#c39352)}
 #kiFill {background:linear-gradient(#b5faff,#439cba)}
 .objective {position:absolute;top:max(19px,env(safe-area-inset-top));right:max(15px,env(safe-area-inset-right));display:grid;text-align:right;
   min-width:128px;gap:2px;padding:7px 10px 8px;background:#172720e8;border-right:2px solid #dbae64;border-radius:4px;box-shadow:0 5px 16px #19342180}
@@ -164,6 +174,7 @@ button:focus-visible {outline:2px solid #fff3b7;outline-offset:3px}
         <label><span id="wolfHudLabel">זאב</span> <span id="wolfNum">80</span></label><div class="track"><i id="wolfFill"></i></div>
         <label>אנרגיה <span id="kiNum">100</span></label><div class="track"><i id="kiFill"></i></div>
         <label id="hawkMeter" style="display:none">נץ <span id="hawkNum">70</span></label><div class="track" id="hawkTrack" style="display:none"><i id="hawkFill"></i></div>
+        <div id="team" class="team" hidden></div>
       </div>
     </div>
     <div class="objective">
@@ -3126,6 +3137,26 @@ function updatePower(){
   }
 }
 const hudCache = new Map();
+const lookColors=["#fff3b9","#ff9fd0","#ffffff"];
+function updateTeamHud(own){
+  // Co-op: every player sees the health of the others (and their wolves) under their own bars.
+  const box=$("team"), mates=(state.partners?.length?allHeroes():[]).filter(h=>h!==own);
+  const key=mates.map(h=>heroLook(h)).join(",");
+  if(hudCache.get("teamKey")!==key){
+    hudCache.set("teamKey",key);
+    box.hidden=!mates.length;
+    box.innerHTML=mates.map((h,i)=>`<div class="mate" id="mate${i}"><label><span style="color:${lookColors[heroLook(h)]||"#fff"}">${lookNames[heroLook(h)]||"שחקן"}</span> <span id="mate${i}Num"></span></label><div class="track"><i id="mate${i}Fill"></i></div><div class="track w"><i id="mate${i}Wolf"></i></div></div>`).join("");
+    for(const k of [...hudCache.keys()])if(/^mate\d/.test(k))hudCache.delete(k);
+  }
+  mates.forEach((h,i)=>{
+    const w=wolfOf(h), hp=Math.max(0,h.hp||0);
+    label(`mate${i}Num`,h.gone?"":String(Math.ceil(hp)));
+    fill(`mate${i}Fill`,h.gone?0:hp/(h.max||1));
+    fill(`mate${i}Wolf`,w&&!h.mounted?Math.max(0,w.hp)/(w.max||1):0);
+    const cls="mate"+(h.gone?" gone":hp<=0?" down":"");
+    if(hudCache.get(`mate${i}Cls`)!==cls){hudCache.set(`mate${i}Cls`,cls);$(`mate${i}`).className=cls;}
+  });
+}
 function label(id,value){
   if(hudCache.get(id)===value)return;
   $(id).textContent=value;hudCache.set(id,value);
@@ -3161,6 +3192,7 @@ function updateHud(){
     label("hawkLabel",hk.hp<=0?"נץ פצוע":hk.mode===1?"קרא לנץ":"שלח נץ");
     $("hawkBtn").classList.toggle("active",hk.mode===1);
   }
+  updateTeamHud(hero);
   const indicator=activeBoss?-1:objectiveCount;
   if(hudCache.get("indicator")!==indicator||hudCache.get("foeCount")!==enemies.length){
     hudCache.set("indicator",indicator);hudCache.set("foeCount",enemies.length);
@@ -4339,10 +4371,12 @@ let coop=null, roomBusy=false, roomNotice="";
 // The free PeerJS server only introduces the two devices; game data then flows directly between them.
 const peerPrefix="ninja-valley-room-";
 // Every device in a room must run the same version; bump this on every upload.
-const GAME_VERSION="v32";
+const GAME_VERSION="v33";
 // One fixed home room: the host opens it and everyone else joins it with one tap, no code needed.
 const HOME_ROOM="SHMUEL-HOME";
 const alphabetCode="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+// A fixed id per device, so a player who drops out mid-game gets their own seat (and character) back.
+const deviceId=(()=>{try{let id=localStorage.getItem("ninja-valley-device");if(!id){id=newRoomCode()+newRoomCode();localStorage.setItem("ninja-valley-device",id);}return id;}catch{return newRoomCode()+newRoomCode();}})();
 function newRoomCode(){return [...crypto.getRandomValues(new Uint8Array(6))].map(n=>alphabetCode[n&31]).join("");}
 function openPeer(id){
   return new Promise((resolve,reject)=>{
@@ -4370,7 +4404,13 @@ function wireGuest(room,conn){
   const link=makeLink(conn);
   conn.on("open",()=>{
     if(coop!==room)return;
-    if(room.links.length>=2||room.round>0&&mode==="play"){sendLink(link,{t:"full"});setTimeout(()=>conn.close(),300);return;}
+    if(inStage(room)){
+      // Mid-game: wait for the device's hello, then try to give it back a free seat (see rejoinLink).
+      link.joining=true;
+      setTimeout(()=>{if(coop===room&&link.joining){sendLink(link,{t:"full"});setTimeout(()=>{try{conn.close();}catch{}},300);}},4000);
+      return;
+    }
+    if(room.links.length>=2){sendLink(link,{t:"full"});setTimeout(()=>conn.close(),300);return;}
     room.links.push(link);link.slot=room.links.length;link.look=freeLook(room,link);
     room.ready=room.peer=true;roomNotice="";sendLobby(room);showRoom();
     setTimeout(()=>{if(coop===room&&room.links.includes(link)&&!link.version)rejectOld(room,link);},4000);
@@ -4378,6 +4418,44 @@ function wireGuest(room,conn){
   conn.on("data",message=>{if(coop===room)handleRoomMessage(room,message,link);});
   conn.on("close",()=>{if(coop===room)dropLink(room,link);});
   conn.on("error",()=>{});
+}
+function inStage(room){return room.round>0&&(mode==="play"||mode==="paused");}
+function rejoinLink(room,link,id){
+  // A player who left mid-game (closed the page, lost the link, pressed leave) comes back into the running stage.
+  link.joining=false;link.id=id;
+  const quiet=l=>performance.now()-l.peerAt>3000;
+  const same=room.links.find(l=>l.id&&l.id===id);
+  let slot=0;
+  if(same){slot=same.slot;same.replaced=true;try{same.conn.close();}catch{}removeLink(room,same);}
+  if(!slot){
+    for(let k=1;k<room.players;k++)if(!room.links.some(l=>l.slot===k)){slot=k;break;}
+  }
+  if(!slot){
+    const stale=room.links.find(quiet);
+    if(stale){slot=stale.slot;stale.replaced=true;try{stale.conn.close();}catch{}removeLink(room,stale);}
+  }
+  if(!slot){sendLink(link,{t:"full"});setTimeout(()=>{try{link.conn.close();}catch{}},300);return;}
+  link.slot=slot;link.look=room.looks?.[slot]??slot;link.version=GAME_VERSION;link.peerAt=performance.now();
+  room.links.push(link);room.ready=room.peer=true;
+  sendLink(link,{t:"start",round:room.round,stage:room.stage??state.index,retry:false,players:room.players,slot,looks:room.looks,rejoin:true});
+  // Bring their ninja back next to a teammate who is still standing.
+  const p=state.partners?.[slot-1];
+  if(p){
+    const anchor=allHeroes().find(x=>x!==p&&x.hp>0)||state.hero;
+    Object.assign(p,along(anchor,anchor.dir+Math.PI*.5,46));
+    p.gone=false;p.hp=Math.max(p.hp,Math.round(p.max*.7));p.inv=2.5;p.flash=0;p.vx=p.vy=0;p.blade=p.dash=p.orb=0;
+    const pw=state.partnerWolves[slot-1];
+    if(pw){if(pw.hp<=0)pw.hp=Math.round(pw.max*.7);Object.assign(pw,along(p,p.dir+Math.PI,36));}
+    const hk=hawkOf(p);if(hk&&hk.hp<=0)reviveHawk(hk,p,.7);
+    rebuildTeam();
+    effect("burst",p,"#ffe58a",.6,{size:56,seed:4});
+    note((lookNames[heroLook(p)]||"שחקן")+" שוב במשחק!",2.6);
+  }
+  showRoom();
+}
+function removeLink(room,link){
+  const i=room.links.indexOf(link);
+  if(i>=0)room.links.splice(i,1);
 }
 function rejectOld(room,link){
   // A device running an older copy of the game would not understand our updates: send it away.
@@ -4387,24 +4465,41 @@ function rejectOld(room,link){
   roomNotice="שחקן עם גרסה ישנה של המשחק נדחה – צריך לרענן אצלו את הדף ולהצטרף שוב.";showRoom();
 }
 function dropLink(room,link){
+  if(link.joining){link.joining=false;return;}
   const i=room.links.indexOf(link);
-  if(i<0)return;
+  if(i<0||link.replaced)return;
   room.links.splice(i,1);
   const p=state.partners?.[link.slot-1];
-  if(p&&room.round>0){p.hp=0;p.gone=true;note((p.slot===2?"השחקן השלישי":"השחקן השני")+" התנתק",2.4);}
-  if(!room.links.length){leaveRoom(roomMessages.lost,false);return;}
-  if(!(room.round>0&&mode==="play"))room.links.forEach((l,k)=>l.slot=k+1);
+  const playing=inStage(room);
+  if(p&&room.round>0){p.hp=0;p.gone=true;note((lookNames[heroLook(p)]||"שחקן")+" התנתק · אפשר לחזור דרך \"הצטרף למשחק\"",3.2);}
+  // During a stage the host keeps playing alone, so the others can come back.
+  if(!room.links.length&&!playing){leaveRoom(roomMessages.lost,false);return;}
+  if(!playing)room.links.forEach((l,k)=>l.slot=k+1);
   room.ready=room.links.length>0;sendLobby(room);showRoom();
 }
 function wireConnection(room,conn){
   // Guest side: a single link to the host.
   room.conn=conn;
-  const hello=()=>{try{conn.send({t:"hello",v:GAME_VERSION});}catch{}};
+  const hello=()=>{try{conn.send({t:"hello",v:GAME_VERSION,id:deviceId});}catch{}};
   conn.on("open",()=>{if(coop!==room)return;hello();room.ready=room.peer=true;room.peerAt=performance.now();roomNotice="";showRoom();});
   if(conn.open)hello();
   conn.on("data",message=>{if(coop===room)handleRoomMessage(room,message);});
-  conn.on("close",()=>{if(coop===room)leaveRoom(roomMessages.lost,false);});
+  conn.on("close",()=>{if(coop===room)lostHost(room);});
   conn.on("error",()=>{});
+}
+function lostHost(room){
+  // Guest: if the link breaks in the middle of a stage, try to get back in by itself a few times.
+  const playing=mode==="play"&&room.round>0&&!room.oldVersion&&!room.closed;
+  leaveRoom(playing?"החיבור נקטע – מנסה לחזור למשחק…":roomMessages.lost,false);
+  if(playing)autoRejoin(3);
+}
+function autoRejoin(left){
+  setTimeout(async()=>{
+    if(coop||roomBusy||!roomDialog.open)return;
+    await connectRoom("join",HOME_ROOM);
+    if(!coop&&left>1){roomNotice="מנסה שוב להתחבר…";showRoom();autoRejoin(left-1);}
+    else if(!coop){roomNotice="לא הצלחנו לחזור. לחצו \"הצטרף למשחק\" כדי לנסות שוב.";showRoom();}
+  },1800);
 }
 function showRoom(){
   const active=!!coop;
@@ -4563,6 +4658,11 @@ function rebuildTeam(){
 }
 function startRoom(stage=null,retry=false){
   const room=coop;
+  if(room?.role==="host"&&!room.links.length&&room.round>0&&!roomBusy){
+    // Everyone else left during the stage: carry on alone.
+    if(stage==null)stage=room.stage??0;
+    leaveRoom();begin(stage,retry);return;
+  }
   if(!room||room.role!=="host"||roomBusy||!room.ready)return;
   if(stage==null)stage=mode==="menu"?selectedStage:(room.stage??0);
   const round=room.round+1;
@@ -4575,7 +4675,7 @@ function startRoom(stage=null,retry=false){
   showRoom();
 }
 
-const heroFields="x y dir hp max ki step moving runSpeed face faceSide blade orb dash flash combo gesture commandOut scarf slashApplied mounted special powerCharge powerRush rushSlot inv".split(" ");
+const heroFields="x y dir hp max ki step moving runSpeed face faceSide blade orb dash flash combo gesture commandOut scarf slashApplied mounted special powerCharge powerRush rushSlot inv gone".split(" ");
 const wolfFields="x y dir hp max step moving flash pounce engaged energyCharge energyRelease energyDir".split(" ");
 const foeFields="x y dir hp max step attack attackMax attackType swingPose moving flash white fade active charging".split(" ");
 const effectFields="kind x y color life max size dir seed value combo to".split(" ");
@@ -4817,9 +4917,15 @@ function handleRoomMessage(room,m,link=null){
   if(room.role==="host"){
     if(!link)return;
     link.peerAt=performance.now();
-    if(m.t==="hello"){if(m.v===GAME_VERSION)link.version=m.v;else rejectOld(room,link);return;}
+    if(m.t==="hello"){
+      if(m.v!==GAME_VERSION){link.joining=false;rejectOld(room,link);return;}
+      link.version=m.v;link.id=typeof m.id==="string"?m.id.slice(0,40):null;
+      if(link.joining)rejoinLink(room,link,link.id);
+      return;
+    }
     if(m.t==="err"){note("תקלה אצל שחקן: "+String(m.msg).slice(0,60),3);return;}
     if(m.t==="bye"){link.conn.close();dropLink(room,link);return;}
+    if(link.joining)return;
     if(m.t==="i"&&m.round===room.round&&room.round>0)applyRemoteInput(link,m.input);
     if(m.t==="pick"&&mode!=="play"){
       const look=Number(m.look);
@@ -4831,10 +4937,10 @@ function handleRoomMessage(room,m,link=null){
   }
   // guest
   if(m.t==="old"){room.oldVersion=true;leaveRoom("למארח יש גרסה אחרת של המשחק. רעננו את הדף בכל המכשירים והצטרפו שוב.",false);return;}
-  if(m.t==="bye"){if(!room.oldVersion)leaveRoom(roomMessages.closed,false);return;}
+  if(m.t==="bye"){room.closed=true;if(!room.oldVersion)leaveRoom(roomMessages.closed,false);return;}
   if(m.t==="lobby"&&m.v!==GAME_VERSION){room.oldVersion=true;leaveRoom("למארח יש גרסה אחרת של המשחק. רעננו את הדף בכל המכשירים והצטרפו שוב.");return;}
   if(m.t==="lobby"){room.myLook=Number.isInteger(m.mine)?m.mine:null;room.taken=Array.isArray(m.taken)?m.taken.filter(Number.isInteger):[];showRoom();return;}
-  if(m.t==="full"){leaveRoom("החדר מלא (עד 3 שחקנים) או שהמשחק כבר התחיל.",false);return;}
+  if(m.t==="full"){room.closed=true;leaveRoom("החדר מלא – כל 3 המקומות במשחק תפוסים.",false);return;}
   if(m.t==="start"&&Number.isSafeInteger(m.round)){
     room.players=clamp(Number(m.players)||2,2,3);room.slot=clamp(Number(m.slot)||1,1,2);
     room.looks=Array.isArray(m.looks)&&m.looks.length===room.players&&m.looks.every(v=>[0,1,2].includes(v))?m.looks:null;
@@ -4878,7 +4984,7 @@ function startRoomLoop(room){
     const quiet=performance.now()-room.peerAt;
     const linked=quiet<2500;
     if(linked!==room.peer){room.peer=linked;showRoom();}
-    if(room.role==="guest"&&room.conn&&quiet>20000){leaveRoom(roomMessages.lost);}
+    if(room.role==="guest"&&room.conn&&quiet>20000){lostHost(room);}
   },33);
 }
 
