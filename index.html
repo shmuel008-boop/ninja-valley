@@ -4358,6 +4358,7 @@ const roomMessages={
   waiting:"ממתינים לחיבור של השחקן השני.",
   closed:"המשחק המשותף נסגר. אפשר לפתוח אותו מחדש.",
   busy:"החיבור לא זמין כרגע. נסה שוב.",
+  slow:"החיבור למארח לא הצליח אחרי כמה ניסיונות. בדקו ששני המכשירים מחוברים לאינטרנט ולחצו שוב \"הצטרף למשחק\".",
   unavailable:"עדיין אין מארח. במכשיר המארח לחצו \"אני המארח – פתח משחק\", ואז נסו שוב.",
   hosted:"כבר יש מארח פתוח. כדי לשחק איתו לחצו \"הצטרף למשחק\".",
   nolib:"רכיב החיבור לא נטען. בדוק חיבור לאינטרנט ורענן את הדף.",
@@ -4371,7 +4372,7 @@ let coop=null, roomBusy=false, roomNotice="";
 // The free PeerJS server only introduces the two devices; game data then flows directly between them.
 const peerPrefix="ninja-valley-room-";
 // Every device in a room must run the same version; bump this on every upload.
-const GAME_VERSION="v34";
+const GAME_VERSION="v35";
 // One fixed home room: the host opens it and everyone else joins it with one tap, no code needed.
 const HOME_ROOM="SHMUEL-HOME";
 const alphabetCode="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -4596,15 +4597,32 @@ async function connectRoom(action,code){
       // Reconnect to the introduction server only while this room is still open (not after leaving it).
       peer.on("disconnected",()=>{if(coop?.peerObj===peer&&!peer.destroyed)try{peer.reconnect();}catch{}});
     }else{
-      const peer=await openPeer(null);
-      const live=makeRoomState({code,role:"guest",peerObj:peer});
-      const conn=peer.connect(peerPrefix+code,{serialization:"json",reliable:true});
-      await new Promise((resolve,reject)=>{
-        const timer=setTimeout(()=>reject(new Error("unavailable")),9000);
-        conn.once("open",()=>{clearTimeout(timer);resolve();});
-        peer.once("error",e=>{clearTimeout(timer);reject(new Error(e.type==="peer-unavailable"?"unavailable":"busy"));});
-      }).catch(error=>{peer.destroy();throw error;});
-      coop=live;wireConnection(coop,conn);coop.ready=coop.peer=true;coop.peerAt=performance.now();
+      // Slower devices (tablets) sometimes need more than one try to open the direct link,
+      // so retry by itself instead of making the player refresh. "No host" is reported only
+      // when the server really says the host is not there.
+      let joined=null,lastError=null;
+      for(let attempt=1;attempt<=4&&!joined;attempt++){
+        if(attempt>1){roomNotice=`מתחבר… ניסיון ${attempt} מתוך 4`;showRoom();await new Promise(r=>setTimeout(r,1200));}
+        let peer=null;
+        try{
+          peer=await openPeer(null);
+          const conn=peer.connect(peerPrefix+code,{serialization:"json",reliable:true});
+          await new Promise((resolve,reject)=>{
+            const timer=setTimeout(()=>reject(new Error("slow")),14000);
+            conn.once("open",()=>{clearTimeout(timer);resolve();});
+            peer.once("error",e=>{clearTimeout(timer);reject(new Error(e.type==="peer-unavailable"?"unavailable":"busy"));});
+          });
+          joined={peer,conn};
+        }catch(error){
+          lastError=error;
+          try{peer?.destroy();}catch{}
+          // A real "no host" twice in a row: stop waiting.
+          if(error.message==="unavailable"&&attempt>=2)break;
+        }
+      }
+      if(!joined)throw lastError||new Error("busy");
+      coop=makeRoomState({code,role:"guest",peerObj:joined.peer});
+      wireConnection(coop,joined.conn);coop.ready=coop.peer=true;coop.peerAt=performance.now();
     }
     roomNotice="";
     startRoomLoop(coop);
